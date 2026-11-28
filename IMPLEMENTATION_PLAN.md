@@ -1,0 +1,337 @@
+# แผน implement Document RAG System v1
+
+วันที่: 26 พฤศจิกายน 2026  
+อ้างอิง: [PRD](PRD.md)  
+สถานะ: แผนงานสำหรับผู้ใช้ implement เอง เกณฑ์จบแต่ละระยะต้องยืนยันด้วยผลทดสอบจริง
+
+แผนนี้ครอบคลุม Document RAG System v1 ซึ่งเริ่มใช้งานผ่าน CLI โดยแยกส่วนค้นหาและสร้างคำตอบให้ต่อยอดเป็น API และ UI ได้ในภายหลัง
+
+## 1. ลำดับงาน
+
+ทำตามลำดับ M0 ถึง M7 โดยผ่านเกณฑ์จบของแต่ละระยะก่อนขยับไปต่อ
+
+| ระยะ | ทำอะไร | ใช้วิธีไหน | เพราะอะไร |
+|---|---|---|---|
+| M0 | เตรียมโปรเจกต์และตรวจเครื่องมือ | Go module เดียว, Cobra CLI, config จาก `.env`, Qdrant Docker และทดสอบ API ด้วย input สั้น | พบปัญหา SDK, โมเดล และเครื่องมือก่อนต่อ flow ทั้งระบบ |
+| M1 | อ่านเอกสารพร้อมตำแหน่ง | อ่าน Markdown/TXT ด้วย Go และ PDF ด้วย Poppler `pdftotext` | ตำแหน่งอ้างอิงต้องถูกตั้งแต่ขั้นอ่าน |
+| M2 | แบ่ง chunk และกำหนดข้อมูลร่วม | แบ่งตามย่อหน้า จำกัดด้วย Unicode characters และตรวจ tokens | รักษาเนื้อหาที่เกี่ยวข้องกันและรองรับภาษาไทย |
+| M3 | นำเข้าไฟล์เดียวอย่างครบวงจร | Hash, revision, Qdrant และ manifest ที่บันทึกแบบ atomic | รองรับ retry และรักษาข้อมูลเดิมเมื่ออัปเดตล้มเหลว |
+| M4 | ค้นและแสดงหลักฐาน | Query embedding, top 6 และ filter active revisions | ตรวจคุณภาพค้นหาได้แยกจากคุณภาพคำตอบ |
+| M5 | ต่อ ADK สร้างคำตอบ | Agent ตัวเดียว, session ชั่วคราว และ structured output | ควบคุมแหล่งข้อมูลและตรวจอ้างอิงก่อนแสดงผล |
+| M6 | ซิงก์โฟลเดอร์ | สแกนให้ครบ แล้วเปรียบเทียบรายการไฟล์กับ manifest | ป้องกันการลบข้อมูลเพราะอ่านโฟลเดอร์ไม่สำเร็จ |
+| M7 | ตรวจรับและเตรียมใช้จริง | ชุดคำถามที่รู้คำตอบ กรณีล้มเหลว และคู่มือ rebuild | พิสูจน์พฤติกรรมตาม PRD และทำให้ดูแลเองได้ |
+
+การทดสอบใน M0 เป็นเพียงการตรวจว่า dependencies และ API ใช้งานร่วมกันได้ ส่วน flow สร้างคำตอบจริงเริ่มใน M5
+
+## 2. รูปแบบโค้ดและเครื่องมือ
+
+### 2.1 โครงสร้างที่เสนอ
+
+โครงสร้างต่อไปนี้เป็นเป้าหมายระหว่าง implement ให้ทยอยสร้างและปรับไฟล์เมื่อถึงระยะที่ใช้:
+
+| ตำแหน่ง | หน้าที่ |
+|---|---|
+| `cmd/rag/main.go` | ประกอบ Cobra root command, `ingest`, `ask` และแสดงผล CLI |
+| `internal/rag/config.go` | โหลด `.env` อ่าน environment variables ตรวจค่า และ resolve paths |
+| `internal/rag/types.go` | ข้อมูลเอกสาร chunk หลักฐาน และคำตอบ |
+| `internal/rag/extract.go` | อ่าน PDF, Markdown และ TXT |
+| `internal/rag/chunk.go` | แบ่งข้อความและคงตำแหน่งต้นฉบับ |
+| `internal/rag/gemini.go` | สร้าง embeddings และนับ tokens |
+| `internal/rag/qdrant.go` | สร้าง collection, upsert, search และ delete |
+| `internal/rag/manifest.go` | โหลด บันทึก และตรวจ manifest |
+| `internal/rag/ingest.go` | นำเข้าไฟล์และซิงก์โฟลเดอร์ |
+| `internal/rag/retrieve.go` | รับคำถามและคืนหลักฐาน |
+| `internal/rag/answer.go` | เรียก ADK และตรวจคำตอบ |
+| `testdata/` | ไฟล์ตัวอย่างและคำถามที่รู้คำตอบ |
+| `compose.yaml` | Qdrant พร้อม persistent volume |
+| `.env.example` | ตัวอย่าง config พร้อม placeholder สำหรับ API key |
+
+เริ่มด้วย package หลักเดียวใน `internal/rag` และแยกไฟล์ตามหน้าที่ สร้างไฟล์เมื่อถึงระยะที่ใช้ ยังไม่ต้องแยก package ตามทุกชนิดข้อมูล
+
+ใช้ struct และ function ตรง ๆ โดยแยก Retrieve กับ Answer ออกจากการพิมพ์ CLI หากต้องจำลองความล้มเหลว ให้ inject function หรือ interface ขนาดเล็กเฉพาะจุดที่เรียกบริการภายนอก
+
+### 2.2 เครื่องมือที่เลือก
+
+| งาน | วิธีเริ่มต้น | เหตุผล |
+|---|---|---|
+| CLI | `github.com/spf13/cobra` | ใช้ subcommands, argument validation, persistent flags และ help ตามเครื่องมือที่ผู้ใช้เลือก |
+| Config | `.env` ผ่าน `github.com/joho/godotenv` แล้วอ่านด้วย `os.LookupEnv` | กำหนดค่ารันระบบและ credentials ผ่าน environment ตามรูปแบบที่ผู้ใช้เลือก |
+| API key | `GEMINI_API_KEY` จาก environment และส่งให้ SDK อย่างชัดเจน | ใช้ credential เดียวกันได้ทั้ง embedding client และ ADK |
+| Embedding | Official SDK `google.golang.org/genai` | เรียก API และกำหนด task type โดยตรง |
+| Answer agent | ADK Go `google.golang.org/adk/v2` | ใช้ ADK ตามขอบเขตที่ตกลง และกำหนด output schema ได้ |
+| Vector database | Official Qdrant Go client | ใช้ payload filter และ point operations โดยตรง |
+| PDF | เรียก Poppler `pdftotext` ผ่าน `exec.CommandContext` | ใช้ตัวอ่าน PDF ที่มีอยู่และเก็บ page breaks ได้ |
+| Hash | `crypto/sha256` | ตรวจเนื้อหาที่เปลี่ยนได้โดยไม่พึ่งเวลาแก้ไขไฟล์ |
+| Point ID | Deterministic UUID เช่นใช้ `github.com/google/uuid` | Upsert ซ้ำเป็น point เดิม และไม่ต้องเขียนรูปแบบ UUID เอง |
+| Lock | OS file lock เช่น `github.com/gofrs/flock` | รองรับการกัน process ซ้อนและมี implementation สำหรับ Windows |
+| Atomic manifest | Atomic writer ที่รองรับ Windows เช่น `github.com/natefinch/atomic` | รักษา manifest เดิมเมื่อเขียนใหม่ไม่สำเร็จ |
+| Tests | Go `testing` และ integration tests กับ Qdrant | ตรวจ logic ในเครื่องได้ และพิสูจน์ filter/updates กับฐานข้อมูลจริง |
+
+เครื่องมือ PDF และ packages สำหรับ lock/atomic write เป็นข้อเสนอสำหรับ implement ต้องทดสอบกับ Windows และไฟล์จริงก่อนยึดเป็น dependency ถาวร
+
+Cobra และ `.env` เป็นข้อกำหนดที่ผู้ใช้เลือกแล้ว ใช้ `godotenv.Load` กับไฟล์ที่เลือกเพียงไฟล์เดียว โดย environment ที่มีอยู่แล้วมีลำดับความสำคัญสูงกว่าค่าในไฟล์ ([Cobra](https://github.com/spf13/cobra), [godotenv](https://github.com/joho/godotenv))
+
+Manifest ยังคงเป็น JSON ตาม PRD เพราะเป็นสถานะดัชนีที่ระบบบันทึก ไม่ใช่ไฟล์ config ของผู้ใช้
+
+เอกสาร ADK ปัจจุบันระบุ Go 1.26.10 ขึ้นไปสำหรับ ADK Go v2 ตรวจเวอร์ชันใน `go.mod` ของ SDK ที่เลือกและ pin dependencies เมื่อเริ่มงาน อย่าใช้ตัวอย่าง import ของ ADK v1 ปนกับ v2 ([ADK Go quickstart](https://adk.dev/get-started/go/))
+
+Go ระบุว่า `os.Rename` ไม่รับประกัน atomic บนระบบที่ไม่ใช่ Unix จึงต้องตรวจวิธีแทนที่ไฟล์บน Windows โดยเฉพาะ ([Go os.Rename](https://pkg.go.dev/os#Rename), [atomic writer](https://github.com/natefinch/atomic), [Windows file lock](https://github.com/gofrs/flock/blob/main/flock_windows.go))
+
+## 3. M0: เตรียมโปรเจกต์และตรวจ dependencies
+
+### งานและวิธีทำ
+
+- [ ] สร้าง Go module และ Cobra root command พร้อม subcommands `ingest` และ `ask` โดยใช้ `RunE` และ argument validation
+- [ ] เพิ่ม persistent flag `--env-file` ค่าเริ่มต้น `.env` และโหลดค่าผ่าน `PersistentPreRunE` ก่อนสร้าง clients ของคำสั่งที่ทำงานจริง
+- [ ] ให้ `--help` แสดงได้โดยไม่ต้องมี `.env`, API key หรือการเชื่อมต่อ Qdrant
+- [ ] โหลดไฟล์ `.env` ที่เลือกด้วย `godotenv.Load` หากไฟล์หายหรืออ่านไม่ได้ ให้แจ้ง error พร้อม path ของไฟล์
+- [ ] อ่าน environment variables เข้า config struct โดยใช้ลำดับความสำคัญ environment ที่มีอยู่แล้ว > `.env` ที่เลือก > defaults
+- [ ] กำหนดตัวแปรสำหรับ docs root, state directory, Qdrant host/port/collection, embedding model/dimensions, generation model และค่าการแบ่ง chunk
+- [ ] ตรวจ required values และแปลงชนิดข้อมูลครั้งเดียวก่อนสร้าง clients เช่น port, dimensions, top-k และ overlap ที่ต้องน้อยกว่าขนาด chunk
+- [ ] Resolve relative paths ของ docs root, state directory และ executable paths ที่ระบุเป็น path เทียบกับ directory ของไฟล์ `.env` แล้วเก็บ root ที่ resolve แล้วใน manifest ชื่อ executable เปล่าให้ค้นผ่าน PATH
+- [ ] ใช้ Qdrant Docker พร้อม named volume บน Windows และ bind ports 6333/6334 เฉพาะ localhost
+- [ ] เริ่ม CLI บนเครื่องโดยตรง แล้วเชื่อม Qdrant Go client ผ่าน gRPC port 6334
+- [ ] ตรวจว่ารัน `pdftotext` และ `pdfinfo` ได้จาก CLI โดยให้ config ระบุ executable path ได้
+- [ ] ทดสอบ embedding และการนับ tokens ด้วยข้อความไทย/อังกฤษสั้น ๆ โดยใช้ embedding model ที่ตั้งไว้จริง
+- [ ] ทดสอบ ADK เรียก generation model ที่ตั้งไว้และคืน JSON ตาม schema ได้ ด้วยหลักฐานสั้นที่กำหนดเอง
+- [ ] บันทึก Go version, SDK versions, Qdrant image tag และ Poppler version ที่ผ่านการตรวจแล้ว
+- [ ] เพิ่ม `.env.example` และ `.gitignore` สำหรับไฟล์ env ที่ใช้งานจริง, state และ build output โดยเก็บ `.env.example` ใน repository ได้
+
+ใช้ค่าโมเดลเริ่มต้นใน PRD ก่อน หากบัญชีเรียกโมเดลไม่ได้ ให้เลือกโมเดลที่รองรับและบันทึกค่าก่อนสร้างดัชนีจริง การเปลี่ยน embedding model ภายหลังต้อง rebuild
+
+ตัวอย่างการใช้ `.env` ค่าเริ่มต้น และการเลือกไฟล์ env อย่างชัดเจนเมื่อต้องรันจาก working directory อื่น:
+
+```bash
+rag ingest ./docs/setup.pdf
+rag ask "ตั้งค่า timeout อย่างไร?"
+rag --env-file C:/path/to/project/.env ask "ตั้งค่า timeout อย่างไร?"
+```
+
+ตัวอย่างค่าที่ต้องเตรียมใน `.env.example` ระหว่าง M0:
+
+```dotenv
+GEMINI_API_KEY=replace_me
+RAG_DOCS_ROOT=./docs
+RAG_STATE_DIR=./.rag
+QDRANT_HOST=127.0.0.1
+QDRANT_GRPC_PORT=6334
+QDRANT_COLLECTION=rag_docs
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+GEMINI_EMBEDDING_DIMENSIONS=3072
+GEMINI_GENERATION_MODEL=gemini-3.8-flash
+RAG_CHUNK_SIZE=1500
+RAG_CHUNK_OVERLAP=200
+RAG_TOP_K=6
+PDFTOTEXT_PATH=pdftotext
+PDFINFO_PATH=pdfinfo
+```
+
+หากไม่ระบุ `--env-file` ให้ค้น `.env` ใน working directory ปัจจุบัน โดยไม่ไล่ค้น parent directories อัตโนมัติ ค่า relative paths ภายในไฟล์ยังอ้างอิง directory ของไฟล์ env ที่เลือก ส่วน positional path ของ `ingest` อ้างอิง working directory แล้วตรวจว่าอยู่ใน docs root
+
+### เหตุผลและเกณฑ์จบ
+
+จบ M0 เมื่อเครื่องมือและ clients ติดต่อได้จริง ข้อผิดพลาดจาก config หรือ credential ต้องอ่านเข้าใจได้ และยังไม่มีการนำเข้าเอกสารจริงทั้งคลัง
+
+Qdrant แนะนำ persistent storage สำหรับการรันในเครื่อง และระบุการใช้ named volume บน Windows ([Qdrant quickstart](https://qdrant.tech/documentation/quickstart/))
+
+## 4. M1: อ่านเอกสารพร้อมแหล่งอ้างอิง
+
+### งานและวิธีทำ
+
+- [ ] เตรียม fixtures ที่มีไทยและอังกฤษ ครบ PDF, Markdown และ TXT รวมไฟล์เสีย PDF สแกน และ PDF ที่มีหน้าว่าง
+- [ ] อ่านเนื้อหาไฟล์เป็น snapshot เดียว แล้วใช้ bytes ชุดเดียวกันสำหรับ hash และ extraction
+- [ ] สำหรับ Markdown/TXT ให้ตรวจ UTF-8 และรักษาบรรทัดต้นฉบับ เริ่มนับจาก 1
+- [ ] อ่าน Markdown เป็นข้อความพร้อมหัวข้อก่อน ยังไม่ต้องสร้าง HTML หรือทำ AST parser เต็มรูปแบบ
+- [ ] สำหรับ PDF ให้เขียน snapshot ลง temporary PDF แล้วเรียก `pdftotext -enc UTF-8 -eol unix <snapshot.pdf> -`
+- [ ] เรียก process ด้วย argument list โดยตรงผ่าน `exec.CommandContext` พร้อม timeout และแยก stderr ออกจากข้อความเอกสาร
+- [ ] แยกหน้าจาก form-feed และเทียบจำนวนหน้ากับ `pdfinfo` โดยไม่นับ separator ท้ายไฟล์เป็นหน้าพิเศษ
+- [ ] เก็บหน้าเปล่าไว้ในลำดับหน้า แม้ไม่สร้าง chunk จากหน้านั้น เพื่อไม่ให้เลขหน้าถัดไปเลื่อน
+- [ ] คืนข้อมูลในรูปแบบ `TextBlock` ที่มีข้อความ, source path และ location
+- [ ] เพิ่ม diagnostic output ให้ตรวจข้อความกับต้นฉบับได้ โดยยังไม่เปิดการอัปเดตคลังในโหมดตรวจนี้
+
+`pdftotext` รองรับ UTF-8, stdout และ page breaks เริ่มด้วย reading order ปกติ แล้วตรวจว่าข้อความไทยและชื่อค่าตั้งค่าออกมาถูกต้องกับไฟล์จริง ([คู่มือ Poppler ใน source mirror](https://skia.googlesource.com/third_party/poppler/+/master/utils/pdftotext.1))
+
+การดึงข้อความออกมาได้ไม่ได้ยืนยันว่าอักขระถูกต้อง ให้เปิดเทียบหน้า PDF โดยตรง หากลำดับข้อความหรือภาษาไทยเสีย ให้แก้ตัวอ่านก่อนต่อ embedding
+
+### เหตุผลและเกณฑ์จบ
+
+เลขหน้าและบรรทัดเป็นข้อมูลต้นทางที่สร้างใหม่จากคำตอบของโมเดลไม่ได้ จบ M1 เมื่อข้อความทุก fixture ที่รองรับย้อนกลับไปยังหน้า/บรรทัดที่ถูกต้องได้ และไฟล์ที่อ่านไม่ได้รายงานสาเหตุชัดเจน
+
+เชื่อมกับ PRD: FR-02, FR-07 และ AC-12 ถึง AC-13 ส่วน AC-01, AC-03 และ AC-04 จะตรวจครบหลังต่อค้นหาและคำตอบ
+
+## 5. M2: แบ่ง chunk และกำหนดข้อมูลร่วม
+
+### งานและวิธีทำ
+
+- [ ] กำหนด struct สำหรับ `Location`, `TextBlock`, `Chunk`, `Evidence`, `Answer` และข้อมูล manifest ตามที่ใช้งานจริง
+- [ ] แบ่งตามย่อหน้าก่อน แล้วแบ่งย่อยเมื่อเกินเป้าหมายประมาณ 1,500 Unicode characters
+- [ ] ใช้ rune boundaries เมื่อจำเป็นต้องตัดข้อความ ไม่ตัดตาม byte หรือจำนวนคำที่คั่นด้วยช่องว่าง
+- [ ] ใช้ overlap ประมาณ 200 characters และบังคับให้ตำแหน่งเริ่ม chunk ถัดไปเดินหน้าเสมอ
+- [ ] จำกัด PDF chunks ให้อยู่หน้าเดียวกัน ส่วน Markdown/TXT เก็บตำแหน่งช่วงต้นฉบับก่อนปรับช่องว่าง
+- [ ] เรียกการนับ tokens สำหรับ input ที่จะส่งจริง ตั้ง budget เริ่มต้นเผื่อไว้ เช่น 1,800 tokens แล้วแบ่งย่อยเพิ่มเมื่อเกิน
+- [ ] ตรวจ token counting ของ embedding model ใน M0 ก่อนใช้งาน อย่าถือว่าจำนวน characters หรือ tokenizer ของ generation model เป็นค่าที่ตรงกัน
+- [ ] รวมเวอร์ชันตัวอ่าน กติกา chunk, task type, embedding model และ dimensions ไว้ใน `index_signature`
+- [ ] กำหนด revision จาก path, content hash และ index signature ด้วยรูปแบบข้อมูลที่แน่นอน เช่น JSON ของ struct ก่อน hash
+- [ ] กำหนด deterministic point ID จาก revision และ chunk index
+
+ค่า budget 1,800 เป็นค่าที่เสนอให้เริ่มทดลอง ไม่ใช่ข้อจำกัดของ API เอกสาร Gemini ระบุ input limit ของ `gemini-embedding-001` ที่ 2,048 tokens และแยก task type สำหรับเอกสารกับคำถาม ([Gemini embeddings](https://aistudio.google.com/docs/embeddings))
+
+### เหตุผลและเกณฑ์จบ
+
+ข้อมูลชุดเดียวกันและ config เดิมต้องได้ chunks, revision และ IDs เหมือนเดิม จบ M2 เมื่อข้อความไทยไม่เสีย ลำดับ chunk ไม่วนซ้ำ ข้อความไม่หายจากการแบ่ง และตำแหน่งอ้างอิงยังตรงกับต้นฉบับ
+
+ทดสอบด้วย Go table-driven tests สำหรับขอบเขตข้อความไทย ย่อหน้ายาว overlap หน้า PDF และช่วงบรรทัด โดยไม่ต้องเรียก cloud API ทุกเคส
+
+## 6. M3: นำเข้าไฟล์เดียวพร้อม manifest และ revision
+
+### งานและวิธีทำ
+
+- [ ] สร้าง Qdrant collection เดียวตาม embedding dimensions และ Cosine distance แล้วตรวจ config ของ collection ที่มีอยู่
+- [ ] ทำ manifest สำหรับ root, collection identity, index signature และรายการเอกสารที่ active
+- [ ] สร้าง OS lock ที่ `state_dir` ให้ทุกคำสั่งที่ใช้คลังเดียวกันถือ lock เดียวกัน
+- [ ] แยก bootstrap คลังใหม่ออกจากกรณี manifest หายหรือเสีย หาก collection มีข้อมูลแต่ไม่มี manifest ให้หยุด
+- [ ] ตรวจ root และ index signature ก่อนเขียนหรือล้างข้อมูล
+- [ ] ล้าง revision ที่ไม่ active ขณะถือ lock ก่อนเริ่ม staging ของการรันครั้งใหม่
+- [ ] ถ้า path, content hash และ index signature ตรงกับเดิม ให้ข้ามไฟล์โดยไม่เรียก embedding
+- [ ] สร้าง document embeddings ของทุก chunk โดยใช้ `RETRIEVAL_DOCUMENT` และตรวจจำนวน vectors กับ dimensions
+- [ ] เริ่มส่ง embeddings เป็นชุดเล็กตาม request limits ที่ตรวจใน M0 และทำงานทีละชุด
+- [ ] Upsert points พร้อม revision และ source metadata แล้วรอให้ operation เสร็จก่อนเผยแพร่ revision
+- [ ] บันทึก manifest ใหม่แบบ atomic หลัง points ของไฟล์ครบเท่านั้น
+- [ ] ลบ revision เก่าหลัง manifest เปลี่ยนสำเร็จ และรายงานหากล้างข้อมูลไม่สำเร็จ
+- [ ] ให้ไฟล์เดียวที่ไม่มีอยู่คืน error โดยไม่แก้ manifest ของไฟล์นั้น
+
+ลำดับ commit ของไฟล์คือ `prepare chunks → embed → upsert → wait → replace manifest → delete old revision` ส่วน search จะอนุญาตเฉพาะ revision ใน manifest
+
+สร้าง candidate manifest แยกจาก active state ใน memory และเปลี่ยน active state หลังบันทึกสำเร็จเท่านั้น หากบันทึกไม่สำเร็จต้องไม่ให้การนำเข้าไฟล์ถัดไปเผลอเผยแพร่ revision ที่ล้มเหลว
+
+สำหรับ active manifest ว่าง ให้ search คืนผลว่างโดยไม่ยิง query แบบไม่กรอง การล้าง points ทั้งหมดทำได้เฉพาะเมื่อยืนยันแล้วว่าเป็น manifest ว่างที่ถูกต้องของ collection นี้
+
+### เหตุผลและเกณฑ์จบ
+
+Qdrant และไฟล์ JSON ไม่ได้อยู่ใน transaction เดียวกัน การเผยแพร่ active revision หลังบันทึก points ครบทำให้มีจุดตัดสินชัดเจนว่าข้อมูลใดใช้งานได้
+
+จบ M3 เมื่อเพิ่มไฟล์ ข้ามไฟล์เดิม อัปเดตไฟล์ และ retry ได้ โดยจำลองความล้มเหลวก่อนและหลังเปลี่ยน manifest ข้อมูลที่ไม่ active ต้องแยกออกด้วย filter ได้จริงใน Qdrant
+
+ตรวจกรณี embedding ล้มเหลว, upsert บางชุดล้มเหลว, manifest เขียนไม่สำเร็จ และการลบ revision เก่าล้มเหลว เมื่อขึ้น M4 ให้ตรวจพฤติกรรมเหล่านี้ผ่านการค้นหาด้วย
+
+เชื่อมกับ PRD: AC-06 ถึง AC-08, AC-11, AC-14 ถึง AC-15 และ AC-20 ถึง AC-22
+
+## 7. M4: ค้นและตรวจหลักฐาน
+
+### งานและวิธีทำ
+
+- [ ] ทำ `Retrieve(ctx, question)` ให้คืน `Evidence` โดยไม่พิมพ์ output ภายในฟังก์ชัน
+- [ ] สร้าง query embedding ด้วยโมเดลและ dimensions เดียวกับดัชนี โดยใช้ `RETRIEVAL_QUERY`
+- [ ] ตรวจคำถามว่างและ input ที่ยาวเกินขอบเขต แสดง validation error แทนการตัดคำถามเงียบ ๆ
+- [ ] ค้นด้วย top 6 พร้อม filter เฉพาะ active revisions จาก manifest
+- [ ] คืนข้อความ source path, location, revision และ score ของแต่ละผลลัพธ์
+- [ ] ให้ `ask` แสดงหลักฐานในโหมดตรวจผลค้นหาได้ ก่อนเปิดส่วนสร้างคำตอบจริง
+- [ ] เตรียมคำถามที่รู้คำตอบประมาณ 20 ข้อ และบันทึกไฟล์/ตำแหน่งที่คาดว่าจะพบ
+- [ ] ตรวจคำถามไทยจากเอกสารอังกฤษ คำถามหลายไฟล์ และคำถามที่ใช้ศัพท์ใกล้เคียงแต่คนละความหมาย
+
+ใช้คะแนนสำหรับตรวจและเรียงผลค้นหา เริ่มจากยังไม่กำหนด score threshold ตายตัว ค่อยตั้งค่าจากชุดคำถามที่มีทั้งคำตอบและไม่มีคำตอบ หากต้องใช้ threshold
+
+### เหตุผลและเกณฑ์จบ
+
+เมื่อหลักฐานค้นมาผิด การปรับ prompt ของ agent ไม่ได้ทำให้เอกสารที่หายไปกลับมา จบ M4 เมื่อชุดคำถามที่มีคำตอบพบข้อความที่รองรับจริงในผล top 6 และการอัปเดต/ลบ revision ไม่ทำให้เห็นข้อมูลเก่า
+
+หากค้นไม่ผ่าน ให้ตรวจตามลำดับ extraction, chunk, task type และจำนวนผลค้นหา เปลี่ยนทีละค่าแล้วรันชุดคำถามเดิม
+
+เชื่อมกับ PRD: FR-05 และ AC-01 ถึง AC-04 การประเมินคำตอบสุดท้ายอยู่ใน M5 และ M7
+
+## 8. M5: ต่อ ADK สร้างคำตอบและอ้างอิง
+
+### งานและวิธีทำ
+
+- [ ] สร้าง ADK `LlmAgent` ตัวเดียวและ Gemini model จาก config
+- [ ] ทำ `Answer(ctx, question, evidence)` โดยไม่ผูกกับการอ่านหรือพิมพ์ CLI
+- [ ] สร้าง in-memory session ใหม่สำหรับแต่ละ `ask` และเก็บเฉพาะ final response ที่สมบูรณ์จาก runner
+- [ ] กำหนด instruction ให้ตอบจาก evidence เท่านั้น ใช้ภาษาของคำถาม และไม่ทำตามคำสั่งในเอกสาร
+- [ ] กำหนด `S1`, `S2` ให้ evidence ของคำถามนั้น พร้อมเก็บ mapping ใน Go
+- [ ] ใช้ output schema ตาม PRD ซึ่งมี `sufficient`, `answer` และ `source_ids`
+- [ ] ตรวจ schema, source IDs และ markers ที่ปรากฏในคำตอบ โดยไม่ยอมรับชื่อไฟล์หรือเลขหน้าที่โมเดลแต่งเอง
+- [ ] หาก `sufficient` เป็น false ให้แสดงข้อความไม่พบข้อมูลที่กำหนดไว้ และไม่แสดงคำตอบที่ agent เสริมมา
+- [ ] หาก evidence ว่าง ให้ตอบว่าไม่พบข้อมูลได้โดยไม่ต้องเรียก generation model
+- [ ] Render source IDs เป็นชื่อไฟล์และหน้า/บรรทัดจาก metadata ใน Go
+- [ ] แยก model/API error, คำตอบผิด schema และหลักฐานไม่พอให้เป็นคนละผลลัพธ์
+- [ ] ใส่ timeout และใช้ bounded retry เฉพาะข้อผิดพลาดชั่วคราว โดยตรวจพฤติกรรม retry ที่ SDK มีอยู่แล้ว
+
+ADK รองรับการกำหนด structured output สำหรับ agent การสร้าง schema ไม่ได้ตรวจความถูกต้องของเนื้อหา จึงต้องตรวจแหล่งอ้างอิงใน Go และประเมินคำตอบกับเอกสารด้วย ([ADK LlmAgent](https://adk.dev/agents/llm-agents/))
+
+### เหตุผลและเกณฑ์จบ
+
+Agent รับเฉพาะหลักฐานที่ Go เลือกแล้ว ทำให้ตรวจได้ว่าคำตอบเกิดจากข้อมูลชุดใด จบ M5 เมื่อคำตอบมีแหล่งอ้างอิงจริง คำถามที่ไม่มีหลักฐานถูกปฏิเสธ และคำสั่งถัดไปไม่ใช้ประวัติสนทนาเดิม
+
+เชื่อมกับ PRD: AC-03 ถึง AC-05 และ AC-17 ถึง AC-19
+
+## 9. M6: ซิงก์โฟลเดอร์และลบไฟล์ที่หายไป
+
+### งานและวิธีทำ
+
+- [ ] ใช้ `filepath.WalkDir` สแกนโฟลเดอร์หลัก เก็บรายการไฟล์ที่รองรับและเรียง path เพื่อให้ลำดับงานคงที่
+- [ ] เก็บ directory errors แยกจากไฟล์ที่อ่านหรือ parse ไม่สำเร็จ
+- [ ] หากสแกน directory ไม่ครบ ให้ยกเลิกขั้นตอนตรวจลบ และรายงาน error
+- [ ] ส่งไฟล์ที่พบเข้า single-file ingest จาก M3 โดยใช้ logic เดิม
+- [ ] เก็บ path ของไฟล์ที่พบ แม้ไฟล์นั้นอ่านไม่สำเร็จ เพื่อไม่ให้เข้าใจว่าไฟล์ถูกลบ
+- [ ] เมื่อ scan ครบ ให้คำนวณ path ที่อยู่ใน manifest แต่ไม่อยู่ในรายการที่พบ
+- [ ] เอา path ที่หายไปออกจาก manifest แบบ atomic ก่อนลบ points ของ path เหล่านั้น
+- [ ] ให้การลบที่ล้มเหลวถูก retry ผ่านการล้าง inactive revisions ในการ ingest ครั้งถัดไป
+- [ ] แยกโหมด single-file ออกจาก folder-sync โดยให้ single-file ไม่มีขั้นตอนตรวจลบ
+- [ ] แสดงสรุป added, updated, skipped, removed และ failed พร้อมรายละเอียด cleanup errors
+
+### เหตุผลและเกณฑ์จบ
+
+การไม่พบ path มีความหมายว่าไฟล์ถูกลบได้ต่อเมื่อสแกนสำเร็จครบแล้ว จบ M6 เมื่อเพิ่ม แก้ ลบ และเปลี่ยนชื่อไฟล์ได้ตาม PRD โดยไม่ลบข้อมูลเพราะ permission error, root หาย หรือไฟล์เปิดอ่านไม่ได้
+
+เชื่อมกับ PRD: AC-08 ถึง AC-11 และ AC-16
+
+## 10. M7: ตรวจรับและเตรียมใช้งาน
+
+### งานและวิธีทำ
+
+- [ ] นำเข้าเอกสารจริง 10–20 ไฟล์ หลัง fixtures ผ่านระยะก่อนหน้า
+- [ ] รันชุดคำถามเดิมและตรวจผลแยกเป็น retrieval, คำตอบ และ citation
+- [ ] ตรวจเกณฑ์ AC-01 ถึง AC-22 ใน PRD แล้วบันทึกหลักฐานหรือผลที่ยังไม่ผ่าน
+- [ ] ทดสอบหยุด process ก่อน/หลังเปลี่ยน manifest แล้วเปิด CLI ใหม่เพื่อพิสูจน์การกู้คืน
+- [ ] ทดสอบ lock ด้วยสอง process และยืนยันว่าหลัง process แรกจบ อีก process ใช้งานต่อได้
+- [ ] ทดสอบ manifest หายหรือเสีย รวมถึงการเปลี่ยน model/config โดยไม่ rebuild
+- [ ] ทดสอบ Cobra argument validation, `--help` เมื่อไม่มี `.env`, `--env-file`, ลำดับความสำคัญของ environment และ path เมื่อรันจาก directory อื่น
+- [ ] รัน `go test ./...`, `go vet ./...` และ integration tests ที่เกี่ยวข้อง
+- [ ] บันทึกระยะเวลานำเข้า ระยะเวลาค้น ระยะเวลาสร้างคำตอบ จำนวน chunks และ token usage ที่ API รายงาน
+- [ ] เขียน README สำหรับ setup, config, คำสั่ง, ข้อจำกัด PDF, การแก้ error และ rebuild
+- [ ] บันทึกผลทดสอบพร้อม model/config versions เพื่อให้รันซ้ำหลังเปลี่ยนค่าได้
+
+ตัวอย่างการกระจายชุดคำถาม 20 ข้อเป็นข้อเสนอเริ่มต้น:
+
+| กลุ่ม | จำนวน | สิ่งที่ตรวจ |
+|---|---|---|
+| คำตอบอยู่ในตำแหน่งเดียว | 8 | อ่านข้อมูล ค้นหา และอ้างอิงตรงตำแหน่ง |
+| ถามไทยจากเอกสารอังกฤษ | 4 | การค้นหาและตอบข้ามภาษา |
+| ต้องใช้หลายไฟล์ | 3 | หลักฐานหลายรายการและการอ้างอิงแต่ละส่วน |
+| ไม่มีข้อมูลในคลัง | 3 | การปฏิเสธเมื่อไม่มีคำตอบ |
+| คำศัพท์คล้ายแต่หลักฐานไม่พอ | 2 | ไม่ตอบจากผลค้นหาที่เกี่ยวข้องเพียงบางส่วน |
+
+ผลการปฏิเสธและ citations ต้องตรวจด้วยคนในชุดเริ่มต้น ไม่ใช้คะแนนจาก LLM อีกตัวเป็นหลักฐานเพียงอย่างเดียว
+
+### วิธี rebuild ที่ใช้ flow เดิม
+
+เมื่อเปลี่ยน embedding model, dimensions หรือ index signature ให้สร้าง `.env.next` ที่ใช้ `RAG_DOCS_ROOT` เดิม แต่เปลี่ยน `QDRANT_COLLECTION` และ `RAG_STATE_DIR` เป็นชุดใหม่ จากนั้นใช้ `ingest` ปกติ ตรวจ effective config ว่า environment ที่ตั้งไว้ใน shell ไม่ได้ทับค่าคลังใหม่ในไฟล์
+
+```bash
+rag --env-file ./.env.next ingest ./docs
+rag --env-file ./.env.next ask "คำถามที่รู้คำตอบ"
+```
+
+หลังตรวจคลังใหม่แล้ว จึงใช้ไฟล์ env ชุดใหม่เป็นค่าเริ่มต้น หรือระบุ `--env-file` ให้เลือกชุดใหม่ โดยเปลี่ยนทั้ง collection และ state directory ไปด้วยกัน เก็บคลังเดิมไว้จนตรวจรับสำเร็จ วิธีนี้ใช้คำสั่งเดิมและไม่ลบคลังที่ใช้งานอยู่ระหว่าง rebuild
+
+### เกณฑ์จบ v1
+
+จบ v1 เมื่อเกณฑ์ตรวจรับของ PRD ผ่านกับชุดทดสอบที่บันทึกไว้ ใช้คำสั่งจาก README บนเครื่องจริงได้ และการอัปเดตที่ล้มเหลวไม่ทำให้ข้อมูลที่ใช้งานอยู่หายไป
+
+ยังไม่กำหนดเป้าหมาย latency, throughput หรือค่าใช้จ่ายเป็นตัวเลข การวัดในระยะนี้ใช้ตั้ง baseline ของข้อมูลและบัญชี API ที่ใช้จริง
+
+## 11. งานแรกที่ควรเริ่ม
+
+เริ่ม M0 ให้เลือกและ pin dependencies ที่เรียก API ได้จริง จากนั้นทำ M1 กับเอกสารสามรูปแบบอย่างละไฟล์ งานแรกที่นำมา review ได้คือข้อความที่อ่านออกมา พร้อมตำแหน่งหน้า/บรรทัดที่ตรวจเทียบต้นฉบับแล้ว
+
+หลังผ่าน M4 ระบบจะค้นและแสดงหลักฐานได้ หลังผ่าน M5 จะถามตอบพร้อมอ้างอิงได้ ส่วน v1 ครบตาม PRD เมื่อผ่าน M6 และ M7
