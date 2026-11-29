@@ -47,19 +47,48 @@ func newAskCommand(cfg *config.Config) *cobra.Command {
 				}
 			}()
 
-			ctx, cancel := context.WithTimeout(
+			qdrantCtx, cancelQdrant := context.WithTimeout(
 				context.Background(),
 				5*time.Second,
 			)
-			defer cancel()
+			defer cancelQdrant()
 
-			if _, err := client.HealthCheck(ctx); err != nil {
+			if _, err := client.HealthCheck(qdrantCtx); err != nil {
 				return fmt.Errorf("Qdrant health check failed: %w", err)
+			}
+
+			fmt.Fprintln(
+				cmd.OutOrStdout(),
+				"Qdrant connection successful",
+			)
+
+			embeddingCtx, cancelEmbedding := context.WithTimeout(
+				context.Background(),
+				30*time.Second,
+			)
+			defer cancelEmbedding()
+
+			geminiClient, err := rag.NewGeminiClient(embeddingCtx, cfg)
+			if err != nil {
+				return err
+			}
+
+			question := args[0]
+
+			vector, err := rag.EmbedDocument(
+				embeddingCtx,
+				geminiClient,
+				cfg,
+				question,
+			)
+			if err != nil {
+				return err
 			}
 
 			fmt.Fprintf(
 				cmd.OutOrStdout(),
-				"Qdrant connection successful",
+				"Query embedding created successfully: dimensions=%d\n",
+				len(vector),
 			)
 
 			return errors.New("ask is not implemented yet")
