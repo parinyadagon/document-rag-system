@@ -30,6 +30,25 @@ func EmbedDocument(
 	cfg *config.Config,
 	text string,
 ) ([]float32, error) {
+	return embedText(ctx, client, cfg, text, "RETRIEVAL_DOCUMENT")
+}
+
+func EmbedQuery(
+	ctx context.Context,
+	client *genai.Client,
+	cfg *config.Config,
+	question string,
+) ([]float32, error) {
+	return embedText(ctx, client, cfg, question, "RETRIEVAL_QUERY")
+}
+
+func embedText(
+	ctx context.Context,
+	client *genai.Client,
+	cfg *config.Config,
+	text string,
+	taskType string,
+) ([]float32, error) {
 	if strings.TrimSpace(text) == "" {
 		return nil, fmt.Errorf("embedding text must not be empty")
 	}
@@ -43,7 +62,7 @@ func EmbedDocument(
 			genai.NewContentFromText(text, genai.RoleUser),
 		},
 		&genai.EmbedContentConfig{
-			TaskType:             "RETRIEVAL_DOCUMENT",
+			TaskType:             taskType,
 			OutputDimensionality: &dimensions,
 		},
 	)
