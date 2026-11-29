@@ -1,14 +1,15 @@
 # แผน implement Document RAG System v1
 
-วันที่: 26 พฤศจิกายน 2026  
-อ้างอิง: [PRD](PRD.md)  
-สถานะ: แผนงานสำหรับผู้ใช้ implement เอง เกณฑ์จบแต่ละระยะต้องยืนยันด้วยผลทดสอบจริง
+- วันที่: 26 พฤศจิกายน 2026
+- อัปเดตล่าสุด: 29 พฤศจิกายน 2026
+- อ้างอิง: [PRD](PRD.md)
+- สถานะ: แผนงานสำหรับผู้ใช้ implement เอง เกณฑ์จบแต่ละระยะต้องยืนยันด้วยผลทดสอบจริง
 
 แผนนี้ครอบคลุม Document RAG System v1 ซึ่งเริ่มใช้งานผ่าน CLI โดยแยกส่วนค้นหาและสร้างคำตอบให้ต่อยอดเป็น API และ UI ได้ในภายหลัง
 
 ## 1. ลำดับงาน
 
-ทำตามลำดับ M0 ถึง M7 โดยผ่านเกณฑ์จบของแต่ละระยะก่อนขยับไปต่อ
+ใช้ M0 ถึง M7 เป็นลำดับส่งมอบหลัก การทดลองค้นหาของ M4 ด้วยข้อมูล seed ทำล่วงหน้าได้ แต่ยังไม่ถือว่า ingestion, manifest และ retrieval ของเอกสารจริงผ่านเกณฑ์ M1–M4
 
 | ระยะ | ทำอะไร | ใช้วิธีไหน | เพราะอะไร |
 |---|---|---|---|
@@ -23,30 +24,69 @@
 
 การทดสอบใน M0 เป็นเพียงการตรวจว่า dependencies และ API ใช้งานร่วมกันได้ ส่วน flow สร้างคำตอบจริงเริ่มใน M5
 
+### 1.1 ความคืบหน้าจาก repository
+
+ตรวจเมื่อ 29 พฤศจิกายน 2026:
+
+| ส่วน | มีแล้ว | ยังต้องทำ |
+|---|---|---|
+| CLI | แยก `main.go`, `root.go`, `ingest.go`, `ask.go` และส่ง `*config.Config` ให้ commands | Unit tests ของ arguments และ config |
+| Config | Package `internal/config` อ่าน config 7 ค่าและตรวจ port, dimensions, API key, embedding model | การ resolve paths, ตรวจขอบเขต root และเพิ่ม fields ตามระยะที่ใช้ |
+| Qdrant | `compose.yml`, `NewQdrantClient`, HealthCheck และ `TestQdrantConnection` | สร้าง collection, upsert, Query และยืนยันผลทดสอบบริการจริง |
+| Gemini | `NewGeminiClient`, `EmbedDocument` และ `TestGeminiEmbedding` | `EmbedQuery`, query tests และ token counting |
+| `ask` | รับคำถามและสร้าง vector ได้ตามโค้ดที่มี | ปัจจุบันยังเรียก `EmbedDocument` ต้องเปลี่ยนเป็น `EmbedQuery` ก่อนทดสอบ retrieval |
+| Retrieval | ออกแบบ `SearchChunks`, `SearchResult` และ revision filter แล้ว | ยังไม่มี `retrieve.go` หรือ `TopK` ใน config |
+| เอกสารและคำตอบ | มีแบบระบบใน PRD | Extraction, chunking, manifest, sync และ ADK ยังไม่ implement |
+
+ผลตรวจในรอบอัปเดตเอกสาร:
+
+- `go test -tags=integration -run '^$' ./...` ผ่าน เป็นการ compile โค้ดและ tests โดยไม่รัน test cases
+- Help ของ root, `ingest` และ `ask` ผ่าน รวมถึง `ask --help` เมื่อระบุไฟล์ env ที่ไม่มีอยู่
+- `docker compose --env-file .env.example -f compose.yml config --quiet` ผ่าน โดยใช้ไฟล์ตัวอย่างที่ไม่มี credential จริง
+- ไม่ได้รัน HealthCheck, embedding หรือ integration tests กับบริการจริงในรอบนี้ จึงยังไม่ทำเครื่องหมายว่าผ่านเกณฑ์ M0 ทั้งระยะ
+
+เวอร์ชันที่พบจากไฟล์และ Go toolchain:
+
+| ส่วน | เวอร์ชัน |
+|---|---|
+| Go toolchain และ `go.mod` | 1.27.1 |
+| Cobra | v1.10.2 |
+| godotenv | v1.5.1 |
+| Qdrant Go client | v1.20.3 |
+| Google GenAI SDK | v1.79.1 |
+| Qdrant image ใน Compose | v1.20.2 |
+
+ADK และ Poppler ยังไม่มีผลตรวจความพร้อมในรอบนี้ ตารางนี้ไม่ใช่ผลยืนยันเวอร์ชันของ service ที่กำลังรัน
+
 ## 2. รูปแบบโค้ดและเครื่องมือ
 
 ### 2.1 โครงสร้างที่เสนอ
 
-โครงสร้างต่อไปนี้เป็นเป้าหมายระหว่าง implement ให้ทยอยสร้างและปรับไฟล์เมื่อถึงระยะที่ใช้:
+ตารางแยกไฟล์ที่มีแล้วกับไฟล์ที่ต้องเพิ่มตามระยะ:
 
-| ตำแหน่ง | หน้าที่ |
-|---|---|
-| `cmd/rag/main.go` | ประกอบ Cobra root command, `ingest`, `ask` และแสดงผล CLI |
-| `internal/rag/config.go` | โหลด `.env` อ่าน environment variables ตรวจค่า และ resolve paths |
-| `internal/rag/types.go` | ข้อมูลเอกสาร chunk หลักฐาน และคำตอบ |
-| `internal/rag/extract.go` | อ่าน PDF, Markdown และ TXT |
-| `internal/rag/chunk.go` | แบ่งข้อความและคงตำแหน่งต้นฉบับ |
-| `internal/rag/gemini.go` | สร้าง embeddings และนับ tokens |
-| `internal/rag/qdrant.go` | สร้าง collection, upsert, search และ delete |
-| `internal/rag/manifest.go` | โหลด บันทึก และตรวจ manifest |
-| `internal/rag/ingest.go` | นำเข้าไฟล์และซิงก์โฟลเดอร์ |
-| `internal/rag/retrieve.go` | รับคำถามและคืนหลักฐาน |
-| `internal/rag/answer.go` | เรียก ADK และตรวจคำตอบ |
-| `testdata/` | ไฟล์ตัวอย่างและคำถามที่รู้คำตอบ |
-| `compose.yaml` | Qdrant พร้อม persistent volume |
-| `.env.example` | ตัวอย่าง config พร้อม placeholder สำหรับ API key |
+| ตำแหน่ง | หน้าที่ | สถานะ |
+|---|---|---|
+| `cmd/rag/main.go` | เรียก Execute, แสดง error และกำหนด exit code | มีแล้ว |
+| `cmd/rag/root.go` | ประกอบ commands, persistent flag และโหลด config ก่อน RunE | มีแล้ว |
+| `cmd/rag/ingest.go` | รับ path และเรียก flow นำเข้า | ปัจจุบันเป็นการตรวจ Qdrant และ embedding ข้อความทดสอบ |
+| `cmd/rag/ask.go` | รับคำถามและเรียก flow ค้นหา/สร้างคำตอบ | ปัจจุบันยังเรียก EmbedDocument และคืน error ว่ายังไม่ implement |
+| `internal/config/config.go` | โหลด `.env` เป็น Config struct | มีแบบง่ายแล้ว ยังไม่ resolve paths |
+| `internal/rag/gemini.go` | Gemini client และ embeddings | มี NewGeminiClient/EmbedDocument ส่วน EmbedQuery และ CountTokens ยังต้องเพิ่ม |
+| `internal/rag/qdrant.go` | Qdrant client และ point operations | มีเฉพาะ NewQdrantClient |
+| `internal/rag/qdrant_test.go` | Integration test ของ HealthCheck | มีแล้ว ใช้ build tag integration |
+| `internal/rag/gemini_integration_test.go` | Integration test ของ document embeddings ไทย/อังกฤษ | มีแล้ว ใช้ build tag integration |
+| `internal/rag/types.go` | ข้อมูลเอกสาร chunk และคำตอบเมื่อจำเป็นต้องใช้ร่วมกัน | ตามแผน M1–M5 |
+| `internal/rag/extract.go` | อ่าน PDF, Markdown และ TXT | ตามแผน M1 |
+| `internal/rag/chunk.go` | แบ่งข้อความและคงตำแหน่งต้นฉบับ | ตามแผน M2 |
+| `internal/rag/manifest.go` | โหลด บันทึก และตรวจ manifest | ตามแผน M3 |
+| `internal/rag/ingest.go` | นำเข้าไฟล์และซิงก์โฟลเดอร์ | ตามแผน M3/M6 |
+| `internal/rag/retrieve.go` | SearchResult และ SearchChunks | ตัวอย่างออกแบบแล้ว ยังไม่มีไฟล์ |
+| `internal/rag/answer.go` | เรียก ADK และตรวจคำตอบ | ตามแผน M5 |
+| `testdata/` | ไฟล์ตัวอย่างและคำถามที่รู้คำตอบ | ตามแผน |
+| `compose.yml` | Qdrant พร้อม named volume และ ports ที่ localhost | มีแล้ว |
+| `.env.example` | Config 7 ค่าที่ loader ปัจจุบันอ่าน | มีแล้ว |
 
-เริ่มด้วย package หลักเดียวใน `internal/rag` และแยกไฟล์ตามหน้าที่ สร้างไฟล์เมื่อถึงระยะที่ใช้ ยังไม่ต้องแยก package ตามทุกชนิดข้อมูล
+ใช้ `package main` ร่วมกันใน `cmd/rag` แยก config ไว้ใน `internal/config` และเก็บการเชื่อมบริการกับงาน RAG ใน `internal/rag` สร้างไฟล์เพิ่มเมื่อถึงระยะที่ใช้
 
 ใช้ struct และ function ตรง ๆ โดยแยก Retrieve กับ Answer ออกจากการพิมพ์ CLI หากต้องจำลองความล้มเหลว ให้ inject function หรือ interface ขนาดเล็กเฉพาะจุดที่เรียกบริการภายนอก
 
@@ -55,7 +95,7 @@
 | งาน | วิธีเริ่มต้น | เหตุผล |
 |---|---|---|
 | CLI | `github.com/spf13/cobra` | ใช้ subcommands, argument validation, persistent flags และ help ตามเครื่องมือที่ผู้ใช้เลือก |
-| Config | `.env` ผ่าน `github.com/joho/godotenv` แล้วอ่านด้วย `os.LookupEnv` | กำหนดค่ารันระบบและ credentials ผ่าน environment ตามรูปแบบที่ผู้ใช้เลือก |
+| Config | Package `internal/config` ใช้ `.env` ผ่าน `github.com/joho/godotenv` แล้วอ่านด้วย `os.Getenv` | ใช้ loader แบบง่ายตามที่ผู้ใช้เลือก แปลงชนิดและตรวจค่าที่ต้องใช้ |
 | API key | `GEMINI_API_KEY` จาก environment และส่งให้ SDK อย่างชัดเจน | ใช้ credential เดียวกันได้ทั้ง embedding client และ ADK |
 | Embedding | Official SDK `google.golang.org/genai` | เรียก API และกำหนด task type โดยตรง |
 | Answer agent | ADK Go `google.golang.org/adk/v2` | ใช้ ADK ตามขอบเขตที่ตกลง และกำหนด output schema ได้ |
@@ -81,21 +121,28 @@ Go ระบุว่า `os.Rename` ไม่รับประกัน atomic
 
 ### งานและวิธีทำ
 
-- [ ] สร้าง Go module และ Cobra root command พร้อม subcommands `ingest` และ `ask` โดยใช้ `RunE` และ argument validation
-- [ ] เพิ่ม persistent flag `--env-file` ค่าเริ่มต้น `.env` และโหลดค่าผ่าน `PersistentPreRunE` ก่อนสร้าง clients ของคำสั่งที่ทำงานจริง
-- [ ] ให้ `--help` แสดงได้โดยไม่ต้องมี `.env`, API key หรือการเชื่อมต่อ Qdrant
-- [ ] โหลดไฟล์ `.env` ที่เลือกด้วย `godotenv.Load` หากไฟล์หายหรืออ่านไม่ได้ ให้แจ้ง error พร้อม path ของไฟล์
-- [ ] อ่าน environment variables เข้า config struct โดยใช้ลำดับความสำคัญ environment ที่มีอยู่แล้ว > `.env` ที่เลือก > defaults
-- [ ] กำหนดตัวแปรสำหรับ docs root, state directory, Qdrant host/port/collection, embedding model/dimensions, generation model และค่าการแบ่ง chunk
-- [ ] ตรวจ required values และแปลงชนิดข้อมูลครั้งเดียวก่อนสร้าง clients เช่น port, dimensions, top-k และ overlap ที่ต้องน้อยกว่าขนาด chunk
+เครื่องหมายเสร็จด้านล่างหมายถึงพบ implementation หรือผลตรวจที่ระบุแล้ว ส่วนการยืนยันบริการจริงยังเป็นงานแยกและไม่ถือว่าผ่าน M0 ทั้งระยะ
+
+- [x] สร้าง Go module และ Cobra root command พร้อม subcommands `ingest` และ `ask` โดยใช้ `RunE` และ argument validation
+- [x] เพิ่ม persistent flag `--env-file` ค่าเริ่มต้น `.env` และโหลดค่าผ่าน `PersistentPreRunE` ก่อนสร้าง clients ของคำสั่งที่ทำงานจริง
+- [x] ให้ `--help` แสดงได้โดยไม่ต้องมี `.env`, API key หรือการเชื่อมต่อ Qdrant
+- [x] โหลดไฟล์ `.env` ที่เลือกด้วย `godotenv.Load` หากไฟล์หายหรืออ่านไม่ได้ ให้แจ้ง error พร้อม path ของไฟล์
+- [x] ใช้ `internal/config.Config` อ่าน environment ที่ตั้งไว้แล้วก่อนค่าจาก `.env` โดย loader แบบง่ายยังไม่มี fallback defaults ของค่าบริการ
+- [x] เพิ่ม fields สำหรับ API key, docs root, Qdrant host/port/collection และ embedding model/dimensions รวม 7 ค่า
+- [ ] ตรวจ config ให้ครบก่อนสร้าง clients ปัจจุบันตรวจ port, dimensions, API key และ embedding model ใน loader ส่วน docs root ตรวจใน handlers และ host/collection ยังไม่ได้ตรวจค่าว่าง
 - [ ] Resolve relative paths ของ docs root, state directory และ executable paths ที่ระบุเป็น path เทียบกับ directory ของไฟล์ `.env` แล้วเก็บ root ที่ resolve แล้วใน manifest ชื่อ executable เปล่าให้ค้นผ่าน PATH
-- [ ] ใช้ Qdrant Docker พร้อม named volume บน Windows และ bind ports 6333/6334 เฉพาะ localhost
-- [ ] เริ่ม CLI บนเครื่องโดยตรง แล้วเชื่อม Qdrant Go client ผ่าน gRPC port 6334
+- [x] สร้าง `compose.yml` สำหรับ Qdrant พร้อม named volume บน Windows และ bind ports 6333/6334 เฉพาะ localhost รูปแบบ Compose ผ่านการตรวจแล้ว
+- [x] สร้าง NewQdrantClient จาก config, เรียก HealthCheck ใน CLI และเพิ่ม integration test
+- [ ] ยืนยัน TestQdrantConnection กับ service จริง รวมกรณีติดต่อไม่ได้
 - [ ] ตรวจว่ารัน `pdftotext` และ `pdfinfo` ได้จาก CLI โดยให้ config ระบุ executable path ได้
-- [ ] ทดสอบ embedding และการนับ tokens ด้วยข้อความไทย/อังกฤษสั้น ๆ โดยใช้ embedding model ที่ตั้งไว้จริง
+- [x] สร้าง NewGeminiClient และ EmbedDocument ด้วย RETRIEVAL_DOCUMENT พร้อม integration test ข้อความไทย/อังกฤษ
+- [ ] ยืนยัน TestGeminiEmbedding กับ Gemini จริงและบันทึกผล
+- [ ] เพิ่ม EmbedQuery ด้วย RETRIEVAL_QUERY แล้วเปลี่ยน ask.go ให้เรียกแทน EmbedDocument พร้อมทดสอบคำถามสั้น ๆ
+- [ ] ทดสอบการนับ tokens ของ embedding model ที่เลือก ก่อนกำหนด input budget สำหรับเอกสารจริง
 - [ ] ทดสอบ ADK เรียก generation model ที่ตั้งไว้และคืน JSON ตาม schema ได้ ด้วยหลักฐานสั้นที่กำหนดเอง
-- [ ] บันทึก Go version, SDK versions, Qdrant image tag และ Poppler version ที่ผ่านการตรวจแล้ว
-- [ ] เพิ่ม `.env.example` และ `.gitignore` สำหรับไฟล์ env ที่ใช้งานจริง, state และ build output โดยเก็บ `.env.example` ใน repository ได้
+- [x] บันทึก Go version, dependency versions และ Qdrant image tag ที่พบใน repository ตามตารางส่วน 1.1
+- [ ] ตรวจและบันทึก Poppler version กับเวอร์ชัน service ที่เรียกจริง
+- [x] เพิ่ม `.env.example` และ `.gitignore` สำหรับไฟล์ env ที่ใช้งานจริง, state และ build output โดยเก็บ `.env.example` ใน repository ได้
 
 ใช้ค่าโมเดลเริ่มต้นใน PRD ก่อน หากบัญชีเรียกโมเดลไม่ได้ ให้เลือกโมเดลที่รองรับและบันทึกค่าก่อนสร้างดัชนีจริง การเปลี่ยน embedding model ภายหลังต้อง rebuild
 
@@ -107,26 +154,52 @@ rag ask "ตั้งค่า timeout อย่างไร?"
 rag --env-file C:/path/to/project/.env ask "ตั้งค่า timeout อย่างไร?"
 ```
 
-ตัวอย่างค่าที่ต้องเตรียมใน `.env.example` ระหว่าง M0:
+ค่าที่มีใน `.env.example` และ loader ปัจจุบัน:
 
 ```dotenv
-GEMINI_API_KEY=replace_me
+GEMINI_API_KEY=your_api_key
 RAG_DOCS_ROOT=./docs
-RAG_STATE_DIR=./.rag
 QDRANT_HOST=127.0.0.1
 QDRANT_GRPC_PORT=6334
 QDRANT_COLLECTION=rag_docs
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 GEMINI_EMBEDDING_DIMENSIONS=3072
-GEMINI_GENERATION_MODEL=gemini-3.8-flash
-RAG_CHUNK_SIZE=1500
-RAG_CHUNK_OVERLAP=200
-RAG_TOP_K=6
-PDFTOTEXT_PATH=pdftotext
-PDFINFO_PATH=pdfinfo
 ```
 
-หากไม่ระบุ `--env-file` ให้ค้น `.env` ใน working directory ปัจจุบัน โดยไม่ไล่ค้น parent directories อัตโนมัติ ค่า relative paths ภายในไฟล์ยังอ้างอิง directory ของไฟล์ env ที่เลือก ส่วน positional path ของ `ingest` อ้างอิง working directory แล้วตรวจว่าอยู่ใน docs root
+ค่าที่ต้องเพิ่มเมื่อถึงส่วนที่ใช้:
+
+| ตัวแปร | ใช้ทำอะไร | ระยะ |
+|---|---|---|
+| `RAG_TOP_K=6` | จำนวนผลค้นหา พร้อม field `TopK int` และการตรวจค่าบวกใน config.Load | M4 |
+| `RAG_CHUNK_SIZE=1500`, `RAG_CHUNK_OVERLAP=200` | เป้าหมายขนาด chunk และ overlap | M2 |
+| `PDFTOTEXT_PATH=pdftotext`, `PDFINFO_PATH=pdfinfo` | ตำแหน่งเครื่องมือ PDF | M1 |
+| `RAG_STATE_DIR=./.rag` | ที่เก็บ manifest และ lock | M3 |
+| `GEMINI_GENERATION_MODEL` | โมเดลสร้างคำตอบที่เลือกและทดสอบแล้ว | M0 ช่วง ADK/M5 |
+
+หากไม่ระบุ `--env-file` จะโหลด `.env` ใน working directory ปัจจุบัน Loader ปัจจุบันยังเก็บ docs root เป็นข้อความตาม env การ resolve paths เทียบกับไฟล์ env และการตรวจว่า positional path อยู่ใน docs root ยังต้องทำเพิ่ม
+
+Loader ตรวจว่า API key และชื่อ embedding model มีค่า, gRPC port เป็นจำนวนเต็มช่วง 1–65535 และ embedding dimensions เป็นจำนวนเต็มช่วง 128–3072 ส่วน `ingest` และ `ask` ตรวจว่า `RAG_DOCS_ROOT` มีค่าก่อนเรียกบริการ
+
+### Smoke tests
+
+หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันคำสั่งจากโฟลเดอร์โปรเจกต์ ตรวจ Qdrant REST API ได้ที่พอร์ต 6333 และ Go client ใช้ gRPC ที่พอร์ต 6334 [Qdrant dashboard](http://127.0.0.1:6333/dashboard)
+
+```powershell
+go run ./cmd/rag ingest ./docs
+go run ./cmd/rag ask "ค่า timeout เริ่มต้นเท่าไร?"
+```
+
+ทั้งสองคำสั่งเรียก HealthCheck ก่อนสร้าง embedding โดย `ingest` ใช้ข้อความตัวอย่างในโค้ด และ `ask` ใช้คำถามที่ส่งเข้ามา ทั้งคู่ยังเรียก `EmbedDocument` และหลังแสดงขนาด vector จะคืน `ingest is not implemented yet` หรือ `ask is not implemented yet` ด้วย exit code `1` ตามลำดับ ส่วนการอ่านไฟล์ การสร้าง collection และการค้นหาจะเพิ่มตามระยะ M1–M4
+
+ใช้คำสั่งแรกเพื่อ compile โค้ดและ integration tests จากนั้นเรียก test ที่ตรงกับบริการที่ต้องการตรวจ
+
+```powershell
+go test -tags=integration -run '^$' ./...
+go test -tags=integration -run '^TestQdrantConnection$' -count=1 -v ./internal/rag
+go test -tags=integration -run '^TestGeminiEmbedding$' -count=1 -v ./internal/rag
+```
+
+ทั้งสอง tests ใช้ build tag `integration` และโหลด `../../.env` จาก directory ของ package `TestQdrantConnection` เรียก gRPC HealthCheck ส่วน `TestGeminiEmbedding` สร้าง document embeddings จากข้อความไทยและอังกฤษ
 
 ### เหตุผลและเกณฑ์จบ
 
@@ -220,14 +293,36 @@ Qdrant และไฟล์ JSON ไม่ได้อยู่ใน transacti
 
 ### งานและวิธีทำ
 
-- [ ] ทำ `Retrieve(ctx, question)` ให้คืน `Evidence` โดยไม่พิมพ์ output ภายในฟังก์ชัน
-- [ ] สร้าง query embedding ด้วยโมเดลและ dimensions เดียวกับดัชนี โดยใช้ `RETRIEVAL_QUERY`
+- [ ] เพิ่ม SearchResult และ SearchChunks ใน internal/rag/retrieve.go โดยไม่พิมพ์ output ภายในฟังก์ชัน
+- [ ] เพิ่ม EmbedQuery ใน internal/rag/gemini.go โดยใช้ RETRIEVAL_QUERY และ model/dimensions ชุดเดียวกับ EmbedDocument แล้วแก้ ask.go ให้เรียก helper นี้
+- [ ] เพิ่ม TopK int และโหลด RAG_TOP_K เป็นจำนวนบวก โดยเสนอค่าเริ่มต้นใน .env.example เป็น 6
+- [ ] สร้าง collection แบบ unnamed dense vector ขนาดเดียวกับ embedding และ Cosine distance แล้ว upsert points ทดสอบก่อนเรียก Query
 - [ ] ตรวจคำถามว่างและ input ที่ยาวเกินขอบเขต แสดง validation error แทนการตัดคำถามเงียบ ๆ
 - [ ] ค้นด้วย top 6 พร้อม filter เฉพาะ active revisions จาก manifest
-- [ ] คืนข้อความ source path, location, revision และ score ของแต่ละผลลัพธ์
+- [ ] คืน SearchResult ที่มี Text, SourcePath, Page, LineStart, LineEnd และ Score โดยตรวจว่า payload มีแหล่งอ้างอิงที่ใช้ได้
+- [ ] หาก active revisions ว่าง ให้คืนผลว่างก่อน Query โดยไม่ถอด filter เพื่อค้นทุก revision
+- [ ] แยก query error เช่น collection ไม่มีอยู่หรือ dimensions ไม่ตรง ออกจากผลค้นหาว่าง
 - [ ] ให้ `ask` แสดงหลักฐานในโหมดตรวจผลค้นหาได้ ก่อนเปิดส่วนสร้างคำตอบจริง
 - [ ] เตรียมคำถามที่รู้คำตอบประมาณ 20 ข้อ และบันทึกไฟล์/ตำแหน่งที่คาดว่าจะพบ
 - [ ] ตรวจคำถามไทยจากเอกสารอังกฤษ คำถามหลายไฟล์ และคำถามที่ใช้ศัพท์ใกล้เคียงแต่คนละความหมาย
+
+### สัญญาส่วนค้นหาและการทดลองด้วยข้อมูล seed
+
+รูปแบบที่ออกแบบไว้คือ `SearchChunks(ctx, client, cfg, queryVector, activeRevisions)` ซึ่งคืน `[]SearchResult` หรือ error โดยรับ query vector ที่ EmbedQuery สร้างไว้แล้ว
+
+ภายในใช้ `client.Query` พร้อม `CollectionName`, `NewQuery(queryVector...)`, `Limit`, `WithPayload` และ `NewMatchKeywords("revision", activeRevisions...)` แปลง payload เป็น SearchResult โดยต้องมี `text`, `source_path` และหน้า PDF หรือช่วงบรรทัดที่ถูกต้อง
+
+ลำดับทดลองก่อนมี ingestion เต็มรูปแบบ:
+
+1. สร้าง collection ทดสอบ โดยใช้ model/dimensions ชุดเดียวกับ config และ Cosine distance
+2. เรียก EmbedDocument กับข้อความสั้น แล้ว upsert vector พร้อม payload ที่มี `text`, `source_path`, ตำแหน่ง และ `revision: "demo-v1"`
+3. เรียก EmbedQuery กับคำถามจริงจาก args[0]
+4. ส่ง activeRevisions เป็นรายการที่มี demo-v1 ให้ SearchChunks แล้วตรวจว่าข้อความและตำแหน่งที่คืนมาตรงกับข้อมูล seed
+5. แสดงผลผ่าน ask โดยกำหนด timeout ของ Query แยกจาก embedding ส่วนการสร้างคำตอบจริงยังอยู่ใน M5
+
+demo-v1 เป็นค่าในตัวอย่างทดสอบ เมื่อใช้เอกสารจริงหรือมีการอัปเดต ต้องอ่าน active revisions จาก manifest ตาม M3 การทดลองนี้ไม่ถือว่าระบบอ่านไฟล์ สร้าง chunks หรือซิงก์เอกสารได้แล้ว
+
+Query ที่สำเร็จยืนยันการติดต่อ Qdrant ได้ จึงไม่จำเป็นต้องคง HealthCheck แยกไว้ใน flow ค้นหาจริง หลังเริ่มใช้ Query แล้ว
 
 ใช้คะแนนสำหรับตรวจและเรียงผลค้นหา เริ่มจากยังไม่กำหนด score threshold ตายตัว ค่อยตั้งค่าจากชุดคำถามที่มีทั้งคำตอบและไม่มีคำตอบ หากต้องใช้ threshold
 
@@ -298,7 +393,7 @@ Agent รับเฉพาะหลักฐานที่ Go เลือก�
 - [ ] ทดสอบ Cobra argument validation, `--help` เมื่อไม่มี `.env`, `--env-file`, ลำดับความสำคัญของ environment และ path เมื่อรันจาก directory อื่น
 - [ ] รัน `go test ./...`, `go vet ./...` และ integration tests ที่เกี่ยวข้อง
 - [ ] บันทึกระยะเวลานำเข้า ระยะเวลาค้น ระยะเวลาสร้างคำตอบ จำนวน chunks และ token usage ที่ API รายงาน
-- [ ] เขียน README สำหรับ setup, config, คำสั่ง, ข้อจำกัด PDF, การแก้ error และ rebuild
+- [ ] อัปเดต README อังกฤษและไทยให้ตรงกับสถานะและวิธีเริ่มใช้งาน v1 พร้อมดูแลรายละเอียด config, ข้อจำกัด PDF, การแก้ error และ rebuild ในแผนนี้
 - [ ] บันทึกผลทดสอบพร้อม model/config versions เพื่อให้รันซ้ำหลังเปลี่ยนค่าได้
 
 ตัวอย่างการกระจายชุดคำถาม 20 ข้อเป็นข้อเสนอเริ่มต้น:
@@ -330,8 +425,14 @@ rag --env-file ./.env.next ask "คำถามที่รู้คำตอบ
 
 ยังไม่กำหนดเป้าหมาย latency, throughput หรือค่าใช้จ่ายเป็นตัวเลข การวัดในระยะนี้ใช้ตั้ง baseline ของข้อมูลและบัญชี API ที่ใช้จริง
 
-## 11. งานแรกที่ควรเริ่ม
+## 11. งานถัดไปจากสถานะปัจจุบัน
 
-เริ่ม M0 ให้เลือกและ pin dependencies ที่เรียก API ได้จริง จากนั้นทำ M1 กับเอกสารสามรูปแบบอย่างละไฟล์ งานแรกที่นำมา review ได้คือข้อความที่อ่านออกมา พร้อมตำแหน่งหน้า/บรรทัดที่ตรวจเทียบต้นฉบับแล้ว
+1. เพิ่ม EmbedQuery และแก้ ask.go จาก EmbedDocument เป็น EmbedQuery เพื่อให้ task type ของคำถามถูกต้อง
+2. เพิ่ม RAG_TOP_K/TopK และส่วน SearchChunks/SearchResult ตาม M4
+3. เตรียม collection และ points ทดสอบให้ตรง schema ก่อนทดลองค้นจาก CLI
+4. ยืนยันผล integration tests กับบริการจริง และทำงาน M0 ที่ยังเหลือ ได้แก่ path handling, token counting, PDF tools และ ADK smoke test
+5. ทำ M1–M3 เพื่อเปลี่ยนข้อความ seed เป็นเอกสารจริงพร้อม chunks และ manifest แล้วต่อผลค้นหาให้ ADK ใน M5
+
+งานที่นำมา review รอบถัดไปได้คือคำถามจาก CLI ถูกส่งด้วย RETRIEVAL_QUERY และค้นได้ข้อความ/ตำแหน่งจาก points ทดสอบ โดยยังแยกจากการนำเข้าไฟล์จริงอย่างชัดเจน
 
 หลังผ่าน M4 ระบบจะค้นและแสดงหลักฐานได้ หลังผ่าน M5 จะถามตอบพร้อมอ้างอิงได้ ส่วน v1 ครบตาม PRD เมื่อผ่าน M6 และ M7

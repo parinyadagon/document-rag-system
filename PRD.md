@@ -1,8 +1,9 @@
 # PRD: Document RAG System
 
-วันที่: 26 พฤศจิกายน 2026  
-เวอร์ชัน: 1.1  
-สถานะ: ขอบเขต v1 ที่ตกลงร่วมกัน พร้อมแนวทางทางเทคนิคสำหรับเริ่ม implement
+- วันที่: 26 พฤศจิกายน 2026
+- อัปเดตล่าสุด: 29 พฤศจิกายน 2026
+- เวอร์ชัน: 1.2
+- สถานะ: ขอบเขต v1 ที่ตกลงร่วมกัน พร้อมแนวทางทางเทคนิคสำหรับเริ่ม implement
 
 ## 1. ภาพรวม
 
@@ -10,9 +11,22 @@ Document RAG System เป็นระบบค้นหาและถามต
 
 Go ควบคุมการนำเข้าและการค้นหาเอกสาร จากนั้นส่งข้อความที่ค้นพบให้ ADK agent ตัวเดียวสร้างคำตอบพร้อมอ้างอิง ระบบตอบจากเอกสารเท่านั้น หากหลักฐานไม่เพียงพอ ระบบระบุว่า "ไม่พบข้อมูลในเอกสาร"
 
-ผู้ใช้จะ implement ระบบเอง เอกสารนี้กำหนดพฤติกรรมที่ต้องการและแบบระบบเริ่มต้น ไม่ได้ระบุว่ามีการ implement หรือทดสอบแล้ว
+ผู้ใช้เป็นผู้ implement ระบบ เอกสารนี้กำหนดพฤติกรรมเป้าหมายของ v1 แยกจากสถานะ implementation ที่สรุปด้านล่าง การมีโค้ดบางส่วนยังไม่ถือว่าผ่านเกณฑ์ตรวจรับทั้งระบบ
 
 แผนงาน วิธี implement เหตุผล และเกณฑ์จบของแต่ละระยะอยู่ใน [แผน implement](IMPLEMENTATION_PLAN.md)
+
+### 1.1 สถานะ implementation
+
+ตรวจจากโค้ดเมื่อ 29 พฤศจิกายน 2026:
+
+- มี Go module, Cobra CLI, package `internal/config`, `compose.yml` และ `.env.example`
+- มี Qdrant client/HealthCheck และ Gemini client/`EmbedDocument` พร้อม integration tests ของแต่ละบริการ
+- `ingest` ยังสร้าง embedding จากข้อความที่กำหนดในโค้ด ไม่ได้อ่านไฟล์ สร้าง collection หรือ upsert points
+- `ask` ยังเรียก `EmbedDocument` ซึ่งใช้ `RETRIEVAL_DOCUMENT` ต้องเพิ่มและเรียก `EmbedQuery` ด้วย `RETRIEVAL_QUERY`
+- ตัวอย่างการค้นหา `SearchChunks`, `SearchResult`, `RAG_TOP_K` และ active revision filter ออกแบบแล้ว แต่ยังไม่มีใน repository
+- ยังไม่มี extraction, chunking, manifest, sync, token counting หรือ ADK answer agent
+
+การตรวจเอกสารรอบนี้ยืนยันการ compile ของโค้ดและ integration tests, CLI help และรูปแบบ Compose เท่านั้น ไม่ได้รัน integration tests ที่เรียกบริการจริง ดูรายละเอียดใน README และแผน implement
 
 ## 2. เป้าหมาย
 
@@ -74,6 +88,8 @@ Go ควบคุมการนำเข้าและการค้นห�
 
 ### 5.1 คำสั่ง
 
+`ingest <path>` และ `ask <question>` ต้องรับ positional argument หนึ่งค่า และปฏิเสธข้อความว่างหรือช่องว่างล้วน ผู้ใช้ต้องระบุ path ทุกครั้ง ส่วนคำถามหลายคำต้องส่งเป็น argument เดียว เช่นใส่ quotes
+
 ```bash
 rag ingest ./docs
 rag ingest ./docs/setup.pdf
@@ -95,11 +111,14 @@ v1 รองรับการซิงก์ทั้งโฟลเดอร�
 - CLI ใช้ Cobra โดยมี root command และ subcommands `ingest` กับ `ask`
 - ระบบโหลด config จาก `.env` ผ่าน dotenv loader และอ่าน environment variables เข้า config struct
 - ใช้ `.env` ใน working directory เป็นค่าเริ่มต้น และรองรับ persistent flag `--env-file` เพื่อเลือกไฟล์ env อย่างชัดเจน
-- ค่าจาก environment ที่มีอยู่แล้วมีลำดับความสำคัญสูงกว่าค่าในไฟล์ env ส่วน defaults ใช้เมื่อยังไม่มีการกำหนดค่า
+- ค่าจาก environment ที่มีอยู่แล้วมีลำดับความสำคัญสูงกว่าค่าในไฟล์ env ใช้ loader แบบง่ายที่อ่านค่าตรงเข้า struct โดยค่าเริ่มต้นของบริการที่เสนอแสดงใน `.env.example`
+- Config loader อยู่ใน `internal/config/config.go` โดย root โหลดครั้งเดียวผ่าน `PersistentPreRunE` แล้วส่ง `*config.Config` ให้ constructors ของ `ingest` และ `ask`
 - Relative paths ภายใน config อ้างอิง directory ของไฟล์ env ที่เลือก ส่วน path ที่ส่งให้ `ingest` อ้างอิง working directory และต้องอยู่ภายในโฟลเดอร์หลัก
 - ไฟล์ env ที่เลือกต้องอ่านได้ และค่าที่จำเป็นต้องผ่านการตรวจก่อนสร้าง clients หรือเริ่มเขียนข้อมูล
 - `--help` ต้องแสดงได้โดยไม่ต้องโหลด credentials หรือเชื่อมต่อบริการ
 - มี `.env.example` สำหรับอธิบายค่าที่ต้องกำหนด โดยใช้ placeholder สำหรับ API key
+
+ข้อกำหนดเรื่องการ resolve paths เทียบกับไฟล์ env ยังต้อง implement เพิ่ม Loader ปัจจุบันอ่าน config 7 ค่าโดยไม่มี fallback defaults ของค่าบริการ ดูสถานะจริงใน README ส่วน config สำหรับ top-k, PDF, chunking, state และ generation จะเพิ่มตามระยะที่ใช้
 
 ```bash
 rag --env-file ./.env ingest ./docs
@@ -157,8 +176,13 @@ rag --env-file ./.env ask "ตั้งค่า timeout อย่างไร?"
 ### FR-05: การค้นหา
 
 - Go สร้าง embedding ของคำถามและค้น Qdrant ก่อนเรียก ADK agent
+- ใช้ `RETRIEVAL_DOCUMENT` สำหรับข้อความเอกสาร และ `RETRIEVAL_QUERY` สำหรับคำถาม โดยทั้งสองฝั่งใช้ embedding model และ dimensions ชุดเดียวกัน
 - การค้นหาต้องพิจารณาเฉพาะ revision ที่ใช้งานอยู่
+- หากรายการ active revisions ว่าง ต้องคืนผลว่างโดยไม่ยิง query แบบไม่มี filter
+- ใช้ top-k จาก config โดยเสนอค่าเริ่มต้น 6 และขอ payload กลับมาพร้อมผลค้นหา
 - ผลค้นหาต้องมีข้อความและ metadata ต้นทางสำหรับส่งให้ agent และแสดงอ้างอิง
+- Payload ต้องมี `text`, `source_path` และตำแหน่งอ้างอิงที่ใช้ได้ คือ `page` หรือ `line_start`/`line_end` ข้อมูลที่ไม่มีแหล่งอ้างอิงต้องรายงานว่าไม่ผ่านรูปแบบข้อมูล
+- Collection ที่ไม่มีอยู่, dimensions ไม่ตรง หรือ query ล้มเหลวต้องเป็น error ของระบบ ไม่ตีความว่าเอกสารไม่มีคำตอบ
 - ระบบต้องค้นข้ามภาษาได้ตามเป้าหมาย โดยตรวจคุณภาพด้วยคำถามภาษาไทยจากเอกสารภาษาอังกฤษ
 - ระบบต้องไม่ถือว่าคะแนน similarity สูงเป็นหลักฐานเพียงอย่างเดียวว่ามีข้อมูลพอตอบ
 
@@ -192,6 +216,7 @@ rag --env-file ./.env ask "ตั้งค่า timeout อย่างไร?"
 - หากเก็บ revision เดิมไว้หลังอัปเดตล้มเหลว ผลลัพธ์ต้องระบุเรื่องนี้ชัดเจน
 - การล้มเหลวของ Gemini หรือ Qdrant ต้องเป็น error ของระบบ ไม่ใช่คำตอบว่าไม่พบข้อมูล
 - คลังว่างหรือหลักฐานไม่เพียงพอเป็นผลลัพธ์การถามตอบตามปกติ
+- คำสั่งที่ทำงานครบสำเร็จต้องคืน exit code 0 รวมถึงการตอบว่าไม่พบข้อมูลในเอกสาร ส่วน arguments หรือการทำงานผิดพลาดต้องคืนค่าที่ไม่เป็นศูนย์
 - คำสั่งที่มีไฟล์นำเข้าไม่สำเร็จหรือมี operation ล้มเหลวต้องคืน exit code ที่ไม่เป็นศูนย์ พร้อมสรุปงานที่สำเร็จไปแล้ว
 - รุ่นแรกต้องป้องกันการรันคำสั่งที่ใช้คลังเดียวกันพร้อมกัน เพื่อรักษาความสอดคล้องระหว่าง manifest และ Qdrant
 
@@ -272,6 +297,32 @@ heading                # ถ้ามี
 
 `revision` ต้องระบุเอกสารและวิธีสร้างดัชนีด้วย เช่น SHA-256 ของข้อมูลที่ประกอบอย่างไม่กำกวมจาก `source_path`, `content_hash` และ `index_signature` ไฟล์สองไฟล์ที่มีเนื้อหาเหมือนกันต้องยังมี revision คนละค่า
 
+#### สัญญาส่วนค้นหาที่ออกแบบไว้
+
+ส่วนค้นหาอยู่ใน `internal/rag/retrieve.go` โดยมีรูปแบบการเรียกดังนี้:
+
+```text
+SearchChunks(ctx, client, cfg, queryVector, activeRevisions)
+    → []SearchResult หรือ error
+```
+
+`SearchResult` มี `Text`, `SourcePath`, `Page`, `LineStart`, `LineEnd` และ `Score` ส่วน request ใช้ `client.Query`, query vector, top-k, payload และ filter ของ `revision`
+
+ลำดับของ `ask` คือสร้าง query embedding ด้วย `EmbedQuery` แล้วเรียก `SearchChunks` ด้วย timeout แยกจาก embedding จากนั้นจึงส่งผลค้นหาไปยัง ADK ใน M5 การสร้าง client และการเรียก Query ที่สำเร็จเป็นคนละขั้น ต้องมี request สำเร็จจริงจึงยืนยันการติดต่อ Qdrant ได้
+
+ตัวอย่าง payload สำหรับ point ทดสอบหนึ่งรายการ:
+
+```json
+{
+  "text": "ค่า timeout เริ่มต้นของระบบคือ 30 วินาที",
+  "source_path": "setup.pdf",
+  "page": 3,
+  "revision": "demo-v1"
+}
+```
+
+`demo-v1` เป็นค่าทดสอบ ไม่ใช่ revision เริ่มต้นของระบบจริง ก่อนทดสอบค้นหาต้องสร้าง collection แบบ unnamed dense vector และบันทึก points จาก document embeddings ให้เรียบร้อย ส่วน v1 ใช้ active revisions จาก manifest ตามส่วน 7.4
+
 ### 7.4 ข้อมูลใน manifest
 
 Manifest เก็บข้อมูลต่อไปนี้:
@@ -333,6 +384,8 @@ Go ตรวจ schema, source IDs และการอ้างอิงใน
 ### 7.7 โครงสร้างโค้ด
 
 ใช้ Go module เดียว แยกไฟล์ตามหน้าที่นำเข้า อ่านเอกสาร แบ่งข้อความ ค้นหา สร้างคำตอบ และเก็บ manifest
+
+CLI entry point อยู่ใน `cmd/rag/main.go` ส่วน root และ subcommands แยกเป็น `root.go`, `ingest.go` และ `ask.go` ใช้ package `main` ร่วมกัน การโหลด config อยู่ใน `internal/config` และการเชื่อมบริการกับงาน RAG อยู่ใน `internal/rag`
 
 ส่วน Retrieve ต้องรับคำถามและคืนหลักฐานที่มีตำแหน่งอ้างอิงได้ โดยไม่ผูกกับการอ่าน input หรือพิมพ์ output ของ CLI ส่วน Answer รับคำถามและหลักฐาน โดยเรียก ADK ภายใน
 
@@ -396,7 +449,7 @@ Local manifest และการรันทีละคำสั่งเป�
 
 ## 11. เอกสารอ้างอิง
 
-ตรวจเอกสารทางการเมื่อ 26 พฤศจิกายน 2026:
+เอกสารที่ใช้วางแบบระบบเมื่อ 26 พฤศจิกายน 2026 และเพิ่มเติมส่วนค้นหาเมื่อ 29 พฤศจิกายน 2026:
 
 - [Cobra CLI framework](https://github.com/spf13/cobra)
 - [godotenv และลำดับความสำคัญของ environment variables](https://github.com/joho/godotenv)
@@ -408,3 +461,5 @@ Local manifest และการรันทีละคำสั่งเป�
 - [ADK sessions](https://adk.dev/sessions/session/)
 - [Qdrant local quickstart และ Go client](https://qdrant.tech/documentation/quickstart/)
 - [Qdrant points และการลบด้วย filter](https://qdrant.tech/documentation/concepts/points/)
+- [Qdrant Query API และ payload ของผลค้นหา](https://qdrant.tech/documentation/search/search/)
+- [Qdrant Go client filter helpers](https://github.com/qdrant/go-client/blob/master/qdrant/conditions.go)
