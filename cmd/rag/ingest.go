@@ -91,7 +91,18 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 				len(vector),
 			)
 
-			return errors.New("ingest is not implemented yet")
+			saveCtx, cancelSave := context.WithTimeout(
+				cmd.Context(),
+				10*time.Second,
+			)
+			defer cancelSave()
+
+			if err := rag.SeedDemoPoint(saveCtx, client, text, vector); err != nil {
+				return err
+			}
+
+			fmt.Fprintln(cmd.OutOrStdout(), "Save demo point 1 to rag_demo")
+			return nil
 		},
 	}
 }
