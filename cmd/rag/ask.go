@@ -75,7 +75,7 @@ func newAskCommand(cfg *config.Config) *cobra.Command {
 
 			question := args[0]
 
-			vector, err := rag.EmbedDocument(
+			vector, err := rag.EmbedQuery(
 				embeddingCtx,
 				geminiClient,
 				cfg,
@@ -91,7 +91,35 @@ func newAskCommand(cfg *config.Config) *cobra.Command {
 				len(vector),
 			)
 
-			return errors.New("ask is not implemented yet")
+			searchCtx, cancelSearch := context.WithTimeout(
+				cmd.Context(),
+				5*time.Second,
+			)
+			defer cancelSearch()
+
+			results, err := rag.SearchChunks(
+				searchCtx,
+				client,
+				"rag_demo",
+				"demo-v1",
+				vector,
+			)
+			if err != nil {
+				return err
+			}
+
+			out := cmd.OutOrStdout()
+			if len(results) == 0 {
+				fmt.Fprintln(out, "no matching revision found")
+				return nil
+			}
+
+			for _, result := range results {
+				fmt.Fprintf(out, "%s page %d | revision=%s | score=%.4f\n%s\n",
+					result.SourcePath, result.Page, result.Revision, result.Score, result.Text)
+			}
+
+			return nil
 		},
 	}
 }
