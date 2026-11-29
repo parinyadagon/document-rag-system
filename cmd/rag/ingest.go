@@ -47,19 +47,48 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 				}
 			}()
 
-			ctx, cancel := context.WithTimeout(
+			qdrantCtx, cancelQdrant := context.WithTimeout(
 				cmd.Context(),
 				5*time.Second,
 			)
-			defer cancel()
+			defer cancelQdrant()
 
-			if _, err := client.HealthCheck(ctx); err != nil {
+			if _, err := client.HealthCheck(qdrantCtx); err != nil {
 				return fmt.Errorf("Qdrant health check failed: %w", err)
+			}
+
+			fmt.Fprintln(
+				cmd.OutOrStdout(),
+				"Qdrant connection successful",
+			)
+
+			embeddingCtx, cancelEmbedding := context.WithTimeout(
+				cmd.Context(),
+				30*time.Second,
+			)
+			defer cancelEmbedding()
+
+			geminiClient, err := rag.NewGeminiClient(embeddingCtx, cfg)
+			if err != nil {
+				return err
+			}
+
+			text := "ค่า timeout เริ่มต้นของระบบคือ 30 วินาที"
+
+			vector, err := rag.EmbedDocument(
+				embeddingCtx,
+				geminiClient,
+				cfg,
+				text,
+			)
+			if err != nil {
+				return err
 			}
 
 			fmt.Fprintf(
 				cmd.OutOrStdout(),
-				"Qdrant connection successful",
+				"Embedding created successfully: dimensions=%d\n",
+				len(vector),
 			)
 
 			return errors.New("ingest is not implemented yet")
