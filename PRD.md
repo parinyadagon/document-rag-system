@@ -1,7 +1,7 @@
 # PRD: Document RAG System
 
 - วันที่: 26 พฤศจิกายน 2026
-- อัปเดตล่าสุด: 29 พฤศจิกายน 2026
+- อัปเดตล่าสุด: 30 พฤศจิกายน 2026
 - เวอร์ชัน: 1.2
 - สถานะ: ขอบเขต v1 ที่ตกลงร่วมกัน พร้อมแนวทางทางเทคนิคสำหรับเริ่ม implement
 
@@ -17,16 +17,14 @@ Go ควบคุมการนำเข้าและการค้นห�
 
 ### 1.1 สถานะ implementation
 
-ตรวจจากโค้ดเมื่อ 29 พฤศจิกายน 2026:
+สถานะ ณ 30 พฤศจิกายน 2026
 
-- มี Go module, Cobra CLI, package `internal/config`, `compose.yml` และ `.env.example`
-- มี Qdrant client/HealthCheck และ Gemini client/`EmbedDocument` พร้อม integration tests ของแต่ละบริการ
-- `ingest` ยังสร้าง embedding จากข้อความที่กำหนดในโค้ด ไม่ได้อ่านไฟล์ สร้าง collection หรือ upsert points
-- `ask` ยังเรียก `EmbedDocument` ซึ่งใช้ `RETRIEVAL_DOCUMENT` ต้องเพิ่มและเรียก `EmbedQuery` ด้วย `RETRIEVAL_QUERY`
-- ตัวอย่างการค้นหา `SearchChunks`, `SearchResult`, `RAG_TOP_K` และ active revision filter ออกแบบแล้ว แต่ยังไม่มีใน repository
-- ยังไม่มี extraction, chunking, manifest, sync, token counting หรือ ADK answer agent
+- `ingest` สร้าง embedding จากข้อความในโค้ดและบันทึก point ตัวอย่างลง Qdrant ใน collection `rag_demo`
+- `ask` ใช้ `EmbedQuery` และค้นด้วย `SearchChunks` โดยกรอง `demo-v1` จากนั้นส่งหลักฐานให้ ADK agent ในหน่วยความจำสำหรับคำถามนั้น
+- เดโมที่ทดสอบกับ Qdrant และ Gemini ตอบว่าค่า timeout เริ่มต้นคือ 30 วินาที พร้อมอ้างอิง `setup.pdf` หน้า 3 จาก metadata ตัวอย่าง เมื่อถามเรื่องนโยบายสำรองข้อมูล เดโมแสดง `not found data in document` ส่วนข้อความภาษาไทยยังเป็นข้อกำหนดของ v1
+- งานถัดไปคืออ่านไฟล์จริงพร้อมเก็บตำแหน่งต้นทาง แล้วจึงทำ chunking, manifest และการซิงก์ เอกสารหลายไฟล์ การค้นข้ามภาษา และเกณฑ์ตรวจรับ v1 ยังต้องทดสอบ
 
-การตรวจเอกสารรอบนี้ยืนยันการ compile ของโค้ดและ integration tests, CLI help และรูปแบบ Compose เท่านั้น ไม่ได้รัน integration tests ที่เรียกบริการจริง ดูรายละเอียดใน README และแผน implement
+วิธีรันเดโมและผลทดสอบอยู่ใน [แผน implement](IMPLEMENTATION_PLAN.md#smoke-tests)
 
 ## 2. เป้าหมาย
 
@@ -118,7 +116,7 @@ v1 รองรับการซิงก์ทั้งโฟลเดอร�
 - `--help` ต้องแสดงได้โดยไม่ต้องโหลด credentials หรือเชื่อมต่อบริการ
 - มี `.env.example` สำหรับอธิบายค่าที่ต้องกำหนด โดยใช้ placeholder สำหรับ API key
 
-ข้อกำหนดเรื่องการ resolve paths เทียบกับไฟล์ env ยังต้อง implement เพิ่ม Loader ปัจจุบันอ่าน config 7 ค่าโดยไม่มี fallback defaults ของค่าบริการ ดูสถานะจริงใน README ส่วน config สำหรับ top-k, PDF, chunking, state และ generation จะเพิ่มตามระยะที่ใช้
+Loader ปัจจุบันอ่าน config 8 ค่า รวม `GEMINI_GENERATION_MODEL` ส่วนการ resolve paths เทียบกับไฟล์ env และ config สำหรับ top-k, PDF, chunking และ state จะเพิ่มตามระยะที่ใช้
 
 ```bash
 rag --env-file ./.env ingest ./docs
@@ -297,9 +295,9 @@ heading                # ถ้ามี
 
 `revision` ต้องระบุเอกสารและวิธีสร้างดัชนีด้วย เช่น SHA-256 ของข้อมูลที่ประกอบอย่างไม่กำกวมจาก `source_path`, `content_hash` และ `index_signature` ไฟล์สองไฟล์ที่มีเนื้อหาเหมือนกันต้องยังมี revision คนละค่า
 
-#### สัญญาส่วนค้นหาที่ออกแบบไว้
+#### สัญญาส่วนค้นหาสำหรับ v1
 
-ส่วนค้นหาอยู่ใน `internal/rag/retrieve.go` โดยมีรูปแบบการเรียกดังนี้:
+`internal/rag/retrieve.go` ในเดโมรับ collection และ revision เดียว ส่วนรูปแบบเป้าหมายของ v1 รับรายการ active revisions จาก manifest ดังนี้
 
 ```text
 SearchChunks(ctx, client, cfg, queryVector, activeRevisions)

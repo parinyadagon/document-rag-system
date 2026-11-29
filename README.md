@@ -1,18 +1,20 @@
 # Document RAG System
 
-**English** · [ภาษาไทย](README.th.md)
-
 Document RAG System is a personal document search and question-answering project built with Go, Qdrant, Gemini, and Google's Agent Development Kit (ADK). Its first release aims to answer questions about Thai and English PDF, Markdown, and TXT files with citations to the source page or line range.
 
 ## Features and development status
 
-| Status | Features |
-|---|---|
-| Implemented | Cobra CLI with `ingest` and `ask` command stubs, `.env` configuration, a Qdrant connection check, and Gemini document embeddings for test inputs. |
-| In progress (M0) | Add query embeddings and run smoke tests for Qdrant, Gemini, the PDF tools, and ADK. |
-| Planned for v1 | Import and sync PDF, Markdown, and TXT files. Search Thai and English documents with Qdrant and answer questions with source citations using ADK. |
-
-The planned v1 commands are `rag ingest ./docs` to import documents and `rag ask "What is the default timeout?"` to ask a question.
+- [x] **CLI** — Run `ingest` and `ask` with Cobra.
+- [x] **Configuration** — Load settings from `.env`.
+- [x] **Sample ingestion** — Generate an embedding with Gemini and store the built-in sample in Qdrant.
+- [x] **Sample retrieval** — Embed the question with Gemini and search for the sample in Qdrant.
+- [x] **Answers with citations** — Use ADK to answer from the retrieved sample and show its filename and page.
+- [x] **Insufficient evidence** — Return a no-data message when the sample does not support an answer.
+- [ ] **File reading (next, M1)** — Extract text from PDF, Markdown, and TXT with page or line references.
+- [ ] **File indexing** — Split documents into chunks, index them in Qdrant, and use file paths and hashes to skip unchanged files.
+- [ ] **Folder sync** — Index new or edited files and remove entries for deleted files.
+- [ ] **Cross-language search** — Find relevant passages when the question and document are in different languages, such as a Thai question about an English document.
+- [ ] **Citations to original files** — Cite the source filename and PDF page or Markdown/TXT line range.
 
 ## Getting started
 
@@ -36,7 +38,7 @@ To try the service integration, install Docker with Compose and use a Gemini API
    docker compose -f compose.yml up -d
    ```
 
-3. Run the [CLI and integration smoke tests](IMPLEMENTATION_PLAN.md#smoke-tests) to check Qdrant and Gemini.
+3. Run the [CLI demo](IMPLEMENTATION_PLAN.md#smoke-tests) to store the sample and try asking a question.
 
 ## Project documents
 
