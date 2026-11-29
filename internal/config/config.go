@@ -18,6 +18,8 @@ type Config struct {
 
 	EmbeddingModel      string
 	EmbeddingDimensions int
+
+	GenerationModel string
 }
 
 func Load(envFile string) (Config, error) {
@@ -39,6 +41,7 @@ func Load(envFile string) (Config, error) {
 		QdrantHost:       os.Getenv("QDRANT_HOST"),
 		QdrantPort:       port,
 		QdrantCollection: os.Getenv("QDRANT_COLLECTION"),
+		GenerationModel:  os.Getenv("GEMINI_GENERATION_MODEL"),
 	}
 
 	if strings.TrimSpace(cfg.GeminiAPIKey) == "" {

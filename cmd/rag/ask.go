@@ -108,15 +108,26 @@ func newAskCommand(cfg *config.Config) *cobra.Command {
 				return err
 			}
 
-			out := cmd.OutOrStdout()
-			if len(results) == 0 {
-				fmt.Fprintln(out, "no matching revision found")
-				return nil
+			answerCtx, cancelAnswer := context.WithTimeout(
+				cmd.Context(),
+				30*time.Second,
+			)
+			defer cancelAnswer()
+
+			answer, err := rag.GenerateAnswer(
+				answerCtx,
+				cfg,
+				question,
+				results,
+			)
+			if err != nil {
+				return err
 			}
 
-			for _, result := range results {
-				fmt.Fprintf(out, "%s page %d | revision=%s | score=%.4f\n%s\n",
-					result.SourcePath, result.Page, result.Revision, result.Score, result.Text)
+			out := cmd.OutOrStdout()
+			fmt.Fprintln(out, answer.Text)
+			for _, source := range answer.Sources {
+				fmt.Fprintf(out, "- %s page %d\n", source.SourcePath, source.Page)
 			}
 
 			return nil
