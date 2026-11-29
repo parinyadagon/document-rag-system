@@ -24,6 +24,10 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if strings.TrimSpace(cfg.DocsRoot) == "" {
+				return errors.New("RAG_DOCS_ROOT is required")
+			}
+
 			return errors.New("ingest is not implemented yet")
 		},
 	}
