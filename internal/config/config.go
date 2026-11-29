@@ -15,6 +15,9 @@ type Config struct {
 	QdrantHost       string
 	QdrantPort       int
 	QdrantCollection string
+
+	EmbeddingModel      string
+	EmbeddingDimensions int
 }
 
 func Load(envFile string) (Config, error) {
@@ -41,6 +44,21 @@ func Load(envFile string) (Config, error) {
 	if strings.TrimSpace(cfg.GeminiAPIKey) == "" {
 		return Config{}, fmt.Errorf("GEMINI_API_KEY is required")
 	}
+
+	cfg.EmbeddingModel = os.Getenv("GEMINI_EMBEDDING_MODEL")
+	if strings.TrimSpace(cfg.EmbeddingModel) == "" {
+		return Config{}, fmt.Errorf("GEMINI_EMBEDDING_MODEL is required")
+	}
+
+	dimensions, err := strconv.Atoi(
+		os.Getenv("GEMINI_EMBEDDING_DIMENSIONS"),
+	)
+	if err != nil || dimensions < 128 || dimensions > 3072 {
+		return Config{}, fmt.Errorf(
+			"GEMINI_EMBEDDING_DIMENSIONS must be between 128 and 3072",
+		)
+	}
+	cfg.EmbeddingDimensions = dimensions
 
 	return cfg, nil
 }
