@@ -1,7 +1,7 @@
 package main
 
 import (
-	config "github.com/parinyadagon/document-rag-system/internal/rag"
+	config "github.com/parinyadagon/document-rag-system/internal/config"
 	"github.com/spf13/cobra"
 )
 
