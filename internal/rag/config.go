@@ -17,7 +17,7 @@ type Config struct {
 	QdrantCollection string
 }
 
-func LoadConfig(envFile string) (Config, error) {
+func Load(envFile string) (Config, error) {
 	if err := godotenv.Load(envFile); err != nil {
 		return Config{}, fmt.Errorf("load env file %q: %w", envFile, err)
 	}

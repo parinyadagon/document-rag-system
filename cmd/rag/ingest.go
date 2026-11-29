@@ -4,10 +4,11 @@ import (
 	"errors"
 	"strings"
 
+	config "github.com/parinyadagon/document-rag-system/internal/rag"
 	"github.com/spf13/cobra"
 )
 
-func newIngestCommand() *cobra.Command {
+func newIngestCommand(cfg *config.Config) *cobra.Command {
 	return &cobra.Command{
 		Use:   "ingest <path>",
 		Short: "input file or sync main folder",

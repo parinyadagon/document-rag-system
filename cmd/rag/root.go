@@ -1,8 +1,13 @@
 package main
 
-import "github.com/spf13/cobra"
+import (
+	config "github.com/parinyadagon/document-rag-system/internal/rag"
+	"github.com/spf13/cobra"
+)
 
 func newRootCommand() *cobra.Command {
+	var cfg config.Config
+
 	cmd := &cobra.Command{
 		Use:           "rag",
 		Short:         "Document RAG System for searching and answering questions about documents",
@@ -15,8 +20,26 @@ func newRootCommand() *cobra.Command {
 		".env",
 		"Path to the environment file",
 	)
-	cmd.AddCommand(newIngestCommand())
-	cmd.AddCommand(newAskCommand())
+
+	cmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		envFile, err := cmd.Flags().GetString("env-file")
+		if err != nil {
+			return err
+		}
+
+		loaded, err := config.Load(envFile)
+		if err != nil {
+			return err
+		}
+
+		cfg = loaded
+		return nil
+	}
+
+	cmd.AddCommand(
+		newIngestCommand(&cfg),
+		newAskCommand(&cfg),
+	)
 
 	return cmd
 }

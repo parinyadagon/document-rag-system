@@ -4,10 +4,11 @@ import (
 	"errors"
 	"strings"
 
+	config "github.com/parinyadagon/document-rag-system/internal/rag"
 	"github.com/spf13/cobra"
 )
 
-func newAskCommand() *cobra.Command {
+func newAskCommand(cfg *config.Config) *cobra.Command {
 	return &cobra.Command{
 		Use:   "ask <question>",
 		Short: "ถามคำถามจากคลังเอกสารพร้อมแหล่งอ้างอิง",
