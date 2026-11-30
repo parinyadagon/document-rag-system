@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -75,6 +76,15 @@ func ReadPDF(ctx context.Context, path string) ([]TextBlock, error) {
 	}
 
 	pages := strings.Split(strings.TrimSuffix(string(output), "\f"), "\f")
+	pageCount, err := readPDFPageCount(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if len(pages) != pageCount {
+		return nil, fmt.Errorf("PDF %q: pdftotext returned %d pages, pfdinfo reported %d",
+			path, len(pages), pageCount)
+	}
+
 	blocks := make([]TextBlock, 0, len(pages))
 	hasText := false
 
@@ -95,4 +105,27 @@ func ReadPDF(ctx context.Context, path string) ([]TextBlock, error) {
 	}
 
 	return blocks, nil
+}
+
+func readPDFPageCount(ctx context.Context, path string) (int, error) {
+	output, err := exec.CommandContext(ctx, "pdfinfo", path).Output()
+	if err != nil {
+		return 0, fmt.Errorf("read page count for PDF %q: %w:", path, err)
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		value, found := strings.CutPrefix(line, "Pages:")
+		if !found {
+			continue
+		}
+
+		value = strings.TrimSpace(value)
+		count, err := strconv.Atoi(value)
+		if err != nil || count < 1 {
+			return 0, fmt.Errorf("PDF %q has an invalid page count %q", path, value)
+		}
+		return count, nil
+	}
+
+	return 0, fmt.Errorf("pdfinfo did not report a page count for PDF %q", path)
 }
