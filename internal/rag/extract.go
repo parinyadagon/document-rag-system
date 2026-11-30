@@ -53,9 +53,30 @@ func ReadTextFile(path string) (TextBlock, error) {
 }
 
 func ReadPDF(ctx context.Context, path string) ([]TextBlock, error) {
-	input, err := filepath.Abs(path)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("read PDF %q: %w", path, err)
+	}
+
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("resolve PDF path %q: %w", path, err)
+		return nil, fmt.Errorf("read PDF %q: %w", path, err)
+	}
+
+	snapshot, err := os.CreateTemp("", "rag-*.pdf")
+	if err != nil {
+		return nil, fmt.Errorf("create snapshot for PDF %q: %w", path, err)
+	}
+	input := snapshot.Name()
+	defer os.Remove(input)
+
+	_, writeErr := snapshot.Write(data)
+	closeErr := snapshot.Close()
+
+	if writeErr != nil {
+		return nil, fmt.Errorf("write snapshot for PDF %q: %w", path, writeErr)
+	}
+	if closeErr != nil {
+		return nil, fmt.Errorf("close snapshot for PDF %q: %w", path, closeErr)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)

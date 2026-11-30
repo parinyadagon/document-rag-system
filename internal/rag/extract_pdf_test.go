@@ -181,8 +181,7 @@ func TestReadPDFMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), name)
 
 	blocks, err := ReadPDF(context.Background(), path)
-	var exitErr *exec.ExitError
-	if !errors.As(err, &exitErr) {
+	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected pdftotext to fail opening the file, go %v", err)
 	}
 	if !strings.Contains(err.Error(), name) {
