@@ -31,12 +31,14 @@
 | ส่วน | มีแล้ว | ยังต้องทำ |
 |---|---|---|
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` รวมโมเดลสร้างคำตอบ | ตรวจ arguments และ config เพิ่ม รวมถึง resolve paths และตรวจขอบเขต docs root |
-| `ingest` | สร้าง document embedding แล้ว upsert point ตัวอย่างใน `rag_demo` | อ่านไฟล์จริง, chunking, manifest และซิงก์โฟลเดอร์ |
+| ตัวอ่านเอกสาร | อ่าน Markdown/TXT พร้อมช่วงบรรทัด และ PDF พร้อมเลขหน้า ตรวจจำนวนหน้าจาก snapshot เดียวกัน | ตั้งค่าเครื่องมือ PDF, ทดสอบเมื่อจำนวนหน้าไม่ตรง และแสดงผลตรวจข้อความรายหน้า |
+| `ingest` | สร้าง document embedding แล้ว upsert point ตัวอย่างใน `rag_demo` | เชื่อมตัวอ่านไฟล์จริง, chunking, manifest และซิงก์โฟลเดอร์ |
 | `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v1` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
 - ทดสอบ `ask` กับ Qdrant และ Gemini จริงแล้วทั้งคำถามที่มีคำตอบพร้อมอ้างอิงและคำถามที่หลักฐานไม่พอ ดู [ผลเดโม](#smoke-tests)
-- `go test ./...` ผ่าน ชุดทดสอบที่ใช้ build tag `integration` มีคำสั่งแยกใน [Smoke tests](#smoke-tests)
+- `go test ./... -count=1 -v` ผ่านใน Git Bash โดยรันเทสต์ตัวอ่าน 11 ตัว ดู [Document reader tests](#document-reader-tests)
+- เทสต์ที่เรียก Qdrant และ Gemini ใช้ build tag `integration` มีคำสั่งใน [Smoke tests](#smoke-tests)
 - การตรวจครั้งก่อนยืนยัน CLI help, รูปแบบ Compose และการ compile integration tests
 
 เวอร์ชันที่พบจากไฟล์และ Go toolchain:
@@ -51,7 +53,7 @@
 | Google ADK for Go | v2.8.0 |
 | Qdrant image ใน Compose | v1.20.2 |
 
-Poppler และเวอร์ชันของ Qdrant ที่กำลังรันยังต้องตรวจเพิ่ม
+เวอร์ชันเครื่องมือ PDF ที่ใช้ทดสอบอยู่ใน [Document reader tests](#document-reader-tests) ส่วนเวอร์ชัน Qdrant ที่กำลังรันยังต้องตรวจเพิ่ม
 
 ## 2. รูปแบบโค้ดและเครื่องมือ
 
@@ -71,7 +73,9 @@ Poppler และเวอร์ชันของ Qdrant ที่กำลั�
 | `internal/rag/qdrant_test.go` | Integration test ของ HealthCheck | มีแล้ว ใช้ build tag integration |
 | `internal/rag/gemini_integration_test.go` | Integration test ของ document embeddings ไทย/อังกฤษ | มีแล้ว ใช้ build tag integration |
 | `internal/rag/types.go` | ข้อมูลเอกสาร chunk และคำตอบเมื่อจำเป็นต้องใช้ร่วมกัน | ตามแผน M1–M5 |
-| `internal/rag/extract.go` | อ่าน PDF, Markdown และ TXT | ตามแผน M1 |
+| `internal/rag/extract.go` | อ่าน PDF, Markdown และ TXT พร้อมตำแหน่งต้นฉบับ | มี `TextBlock`, `ReadTextFile` และ `ReadPDF` |
+| `internal/rag/extract_test.go`, `internal/rag/extract_pdf_test.go` | ตรวจข้อความ ตำแหน่งต้นฉบับ และกรณีที่อ่านไฟล์ไม่ได้ | มีเทสต์ตัวอ่าน 11 ตัว |
+| `internal/rag/testdata/` | เก็บ PDF ตัวอย่างสำหรับเทสต์ตัวอ่าน | มี PDF ภาษาไทย อังกฤษ หน้าว่าง และรูปภาพล้วน |
 | `internal/rag/chunk.go` | แบ่งข้อความและคงตำแหน่งต้นฉบับ | ตามแผน M2 |
 | `internal/rag/manifest.go` | โหลด บันทึก และตรวจ manifest | ตามแผน M3 |
 | `internal/rag/ingest.go` | นำเข้าไฟล์และซิงก์โฟลเดอร์ | ตามแผน M3/M6 |
@@ -221,20 +225,36 @@ Qdrant แนะนำ persistent storage สำหรับการรัน�
 
 ### งานและวิธีทำ
 
-- [ ] เตรียม fixtures ที่มีไทยและอังกฤษ ครบ PDF, Markdown และ TXT รวมไฟล์เสีย PDF สแกน และ PDF ที่มีหน้าว่าง
-- [ ] อ่านเนื้อหาไฟล์เป็น snapshot เดียว แล้วใช้ bytes ชุดเดียวกันสำหรับ hash และ extraction
-- [ ] สำหรับ Markdown/TXT ให้ตรวจ UTF-8 และรักษาบรรทัดต้นฉบับ เริ่มนับจาก 1
-- [ ] อ่าน Markdown เป็นข้อความพร้อมหัวข้อก่อน ยังไม่ต้องสร้าง HTML หรือทำ AST parser เต็มรูปแบบ
-- [ ] สำหรับ PDF ให้เขียน snapshot ลง temporary PDF แล้วเรียก `pdftotext -enc UTF-8 -eol unix <snapshot.pdf> -`
-- [ ] เรียก process ด้วย argument list โดยตรงผ่าน `exec.CommandContext` พร้อม timeout และแยก stderr ออกจากข้อความเอกสาร
-- [ ] แยกหน้าจาก form-feed และเทียบจำนวนหน้ากับ `pdfinfo` โดยไม่นับ separator ท้ายไฟล์เป็นหน้าพิเศษ
-- [ ] เก็บหน้าเปล่าไว้ในลำดับหน้า แม้ไม่สร้าง chunk จากหน้านั้น เพื่อไม่ให้เลขหน้าถัดไปเลื่อน
-- [ ] คืนข้อมูลในรูปแบบ `TextBlock` ที่มีข้อความ, source path และ location
-- [ ] เพิ่ม diagnostic output ให้ตรวจข้อความกับต้นฉบับได้ โดยยังไม่เปิดการอัปเดตคลังในโหมดตรวจนี้
+- [x] เตรียม PDF ภาษาไทยและอังกฤษ พร้อมเคสหน้าว่าง รูปภาพล้วน และไฟล์เสีย เทสต์สร้างไฟล์เสียในโฟลเดอร์ชั่วคราว
+- [x] อ่าน Markdown/TXT ด้วย `ReadTextFile` ตรวจ UTF-8 และรักษาข้อความต้นฉบับพร้อมช่วงบรรทัดที่เริ่มจาก 1
+- [x] อ่าน PDF ต้นฉบับครั้งเดียว เขียน bytes ลงไฟล์ชั่วคราว ปิดไฟล์ก่อนเรียก `pdftotext` และ `pdfinfo` ด้วย path เดียวกัน แล้วลบไฟล์ชั่วคราวเมื่อจบ
+- [x] เรียกคำสั่งด้วย `exec.CommandContext` โดยใช้ timeout ร่วมกัน 30 วินาที และแยก `stderr` ของ `pdftotext` จากข้อความเอกสาร
+- [x] แยกหน้าจาก form feed ตัดตัวคั่นท้ายออกหนึ่งตัว เทียบจำนวนหน้ากับ `pdfinfo` และเก็บหน้าว่างไว้ตามลำดับจริง
+- [x] คืน `TextBlock` ที่มีข้อความและ path ต้นฉบับ พร้อมเลขหน้า PDF หรือช่วงบรรทัด Markdown/TXT
+- [ ] เพิ่มเทสต์กรณีจำนวนหน้าจาก `pdfinfo` ไม่ตรงกับจำนวนหน้าที่แยกได้ หรือรัน `pdfinfo` ไม่สำเร็จ
+- [ ] รองรับ `PDFTOTEXT_PATH` และ `PDFINFO_PATH` ใน `.env` แล้วทดสอบทั้งสองคำสั่งจาก Poppler ชุดเดียวกัน
+- [ ] เพิ่มผลสำหรับตรวจข้อความรายหน้าและช่วงบรรทัด พร้อมระบุเลขหน้าที่ดึงข้อความไม่ได้
+- [ ] ตรวจ TXT ที่อ่านได้และเทียบข้อความกับ PDF คู่มือจริงก่อนต่อ embedding
+
+เมื่อทำ M3 ให้ flow นำเข้าใช้ bytes ชุดเดียวกันสำหรับคำนวณ hash และดึงข้อความ ปัจจุบัน `ReadPDF` เก็บ bytes ไว้ใช้ภายในตัวอ่าน
 
 `pdftotext` รองรับ UTF-8, stdout และ page breaks เริ่มด้วย reading order ปกติ แล้วตรวจว่าข้อความไทยและชื่อค่าตั้งค่าออกมาถูกต้องกับไฟล์จริง ([คู่มือ Poppler ใน source mirror](https://skia.googlesource.com/third_party/poppler/+/master/utils/pdftotext.1))
 
-การดึงข้อความออกมาได้ไม่ได้ยืนยันว่าอักขระถูกต้อง ให้เปิดเทียบหน้า PDF โดยตรง หากลำดับข้อความหรือภาษาไทยเสีย ให้แก้ตัวอ่านก่อนต่อ embedding
+เปิดเทียบผลที่ดึงได้กับ PDF ต้นฉบับ โดยตรวจลำดับข้อความ อักขระภาษาไทย และเลขหน้าที่ใช้เป็นแหล่งอ้างอิงก่อนต่อ embedding
+
+### Document reader tests
+
+รันจากโฟลเดอร์หลักของโปรเจกต์ใน Git Bash ให้ `pdftotext` และ `pdfinfo` จากชุด Poppler อยู่ใน `PATH` ของ shell เดียวกับที่รัน `go test`
+
+```bash
+command -v pdftotext
+command -v pdfinfo
+go test ./internal/rag -run '^TestRead(PDF|TextFile)' -count=1 -v
+```
+
+ถ้าขึ้น `exec: "pdfinfo": executable file not found in %PATH%` ให้เพิ่มโฟลเดอร์ `Library/bin` ของชุด Poppler สำหรับ Windows ลงใน User `PATH` แล้วเปิด Git Bash ใหม่ จากนั้นรัน `command -v pdfinfo` อีกครั้ง เทสต์ PDF เรียกโปรแกรมภายนอกและรวมอยู่ใน `go test ./...` [Poppler สำหรับ Windows](https://github.com/oschwartz10612/poppler-windows/releases)
+
+ผลตรวจล่าสุดผ่าน 11 เทสต์ โดยเป็น PDF 9 เทสต์และ Markdown/TXT 2 เทสต์ ครอบคลุมข้อความไทย หน้าว่าง PDF เสีย รูปภาพล้วน ไฟล์หาย และการยกเลิกก่อนอ่าน รอบนี้ Git Bash พบ `pdftotext` จาก Xpdf 4.06 และ `pdfinfo` จาก Poppler 26.11.0 การทดสอบทั้งสองคำสั่งจาก Poppler ชุดเดียวกันยังอยู่ในรายการงานด้านบน
 
 ### เหตุผลและเกณฑ์จบ
 
@@ -432,10 +452,10 @@ rag --env-file ./.env.next ask "คำถามที่รู้คำตอบ
 
 ## 11. งานถัดไปจากสถานะปัจจุบัน
 
-1. เริ่ม M1 ด้วยไฟล์ตัวอย่างจริง อ่าน Markdown และ TXT พร้อมเลขบรรทัด จากนั้นใช้ `pdftotext` อ่าน PDF พร้อมเลขหน้าและทดสอบกรณีดึงข้อความไม่ได้
+1. ปิด M1 โดยตั้งค่าเครื่องมือ PDF ผ่าน `.env` เพิ่มผลสำหรับตรวจข้อความและเลขหน้าที่ดึงไม่ได้ แล้วเพิ่มเทสต์เมื่อจำนวนหน้าไม่ตรงกัน
 2. ทำ M2 และ M3 เพื่อแบ่งข้อความเป็น chunks แล้วนำเข้าไฟล์เดียวพร้อม hash, revision และ manifest
 3. ต่อ `SearchChunks` และ `GenerateAnswer` กับดัชนีจากไฟล์จริง ตรวจคำตอบ อ้างอิง และการค้นข้ามภาษาตาม M4–M5
 
-งานที่นำมา review รอบถัดไปได้คือคำถามจาก CLI ถูกส่งด้วย RETRIEVAL_QUERY และค้นได้ข้อความ/ตำแหน่งจาก points ทดสอบ โดยยังแยกจากการนำเข้าไฟล์จริงอย่างชัดเจน
+งานที่นำมา review รอบถัดไปคือการอ่านไฟล์จริงและตรวจข้อความกับเลขหน้าหรือช่วงบรรทัดต้นฉบับ ตามเกณฑ์ M1
 
 หลังผ่าน M4 ระบบจะค้นและแสดงหลักฐานได้ หลังผ่าน M5 จะถามตอบพร้อมอ้างอิงได้ ส่วน v1 ครบตาม PRD เมื่อผ่าน M6 และ M7

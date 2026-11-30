@@ -10,7 +10,9 @@ Document RAG System is a personal document search and question-answering project
 - [x] **Sample retrieval** — Embed the question with Gemini and search for the sample in Qdrant.
 - [x] **Answers with citations** — Use ADK to answer from the retrieved sample and show its filename and page.
 - [x] **Insufficient evidence** — Return a no-data message when the sample does not support an answer.
-- [ ] **File reading (next, M1)** — Extract text from PDF, Markdown, and TXT with page or line references.
+- [x] **Markdown and TXT reading** — Read UTF-8 text and preserve the original line range.
+- [x] **PDF reading** — Extract text by page, preserve blank pages, and check the page count.
+- [ ] **File reading setup (next, M1)** — Configure the PDF tools and add output for inspecting extracted pages.
 - [ ] **File indexing** — Split documents into chunks, index them in Qdrant, and use file paths and hashes to skip unchanged files.
 - [ ] **Folder sync** — Index new or edited files and remove entries for deleted files.
 - [ ] **Cross-language search** — Find relevant passages when the question and document are in different languages, such as a Thai question about an English document.
@@ -39,6 +41,8 @@ To try the service integration, install Docker with Compose and use a Gemini API
    ```
 
 3. Run the [CLI demo](IMPLEMENTATION_PLAN.md#smoke-tests) to store the sample and try asking a question.
+
+The PDF reader tests require `pdftotext` and `pdfinfo` on `PATH`. See the [document reader tests](IMPLEMENTATION_PLAN.md#document-reader-tests).
 
 ## Project documents
 
