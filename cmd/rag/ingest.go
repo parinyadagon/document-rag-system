@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -13,7 +14,8 @@ import (
 )
 
 func newIngestCommand(cfg *config.Config) *cobra.Command {
-	return &cobra.Command{
+	var inspect bool
+	cmd := &cobra.Command{
 		Use:   "ingest <path>",
 		Short: "input file or sync main folder",
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -28,6 +30,10 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if inspect {
+				return inspectPDF(cmd, args[0])
+			}
+
 			if strings.TrimSpace(cfg.DocsRoot) == "" {
 				return errors.New("RAG_DOCS_ROOT is required")
 			}
@@ -105,4 +111,28 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&inspect, "inspect", false, "Show extracted PDF pages")
+	return cmd
+}
+
+func inspectPDF(cmd *cobra.Command, path string) error {
+	if !strings.EqualFold(filepath.Ext(path), ".pdf") {
+		return fmt.Errorf("inspect requires a PDF file, got %q", path)
+	}
+
+	blocks, err := rag.ReadPDF(cmd.Context(), path)
+	if err != nil {
+		return err
+	}
+
+	out := cmd.OutOrStdout()
+	fmt.Fprintf(out, "PDF %s (%d pages)\n", path, len(blocks))
+	for _, block := range blocks {
+		if block.Text == "" {
+			fmt.Fprintf(out, "\nPage %d (no extractable text)\n", block.Page)
+			continue
+		}
+		fmt.Fprintf(out, "\nPage %d\n%s\n", block.Page, block.Text)
+	}
+	return nil
 }

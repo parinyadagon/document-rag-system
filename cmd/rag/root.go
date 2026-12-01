@@ -22,6 +22,10 @@ func newRootCommand() *cobra.Command {
 	)
 
 	cmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		if inspect, _ := cmd.Flags().GetBool("inspect"); inspect {
+			return nil
+		}
+
 		envFile, err := cmd.Flags().GetString("env-file")
 		if err != nil {
 			return err

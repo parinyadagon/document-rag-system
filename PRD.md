@@ -1,7 +1,7 @@
 # PRD: Document RAG System
 
 - วันที่: 26 พฤศจิกายน 2026
-- อัปเดตล่าสุด: 30 พฤศจิกายน 2026
+- อัปเดตล่าสุด: 1 ธันวาคม 2026
 - เวอร์ชัน: 1.2
 - สถานะ: ขอบเขต v1 ที่ตกลงร่วมกัน พร้อมแนวทางทางเทคนิคสำหรับเริ่ม implement
 
@@ -17,13 +17,13 @@ Go ควบคุมการนำเข้าและการค้นห�
 
 ### 1.1 สถานะ implementation
 
-สถานะ ณ 30 พฤศจิกายน 2026
+สถานะ ณ 1 ธันวาคม 2026
 
 - `ingest` สร้าง embedding จากข้อความในโค้ดและบันทึก point ตัวอย่างลง Qdrant ใน collection `rag_demo`
 - `ask` ใช้ `EmbedQuery` และค้นด้วย `SearchChunks` โดยกรอง `demo-v1` จากนั้นส่งหลักฐานให้ ADK agent ในหน่วยความจำสำหรับคำถามนั้น
 - เดโมที่ทดสอบกับ Qdrant และ Gemini ตอบว่าค่า timeout เริ่มต้นคือ 30 วินาที พร้อมอ้างอิง `setup.pdf` หน้า 3 จาก metadata ตัวอย่าง เมื่อถามเรื่องนโยบายสำรองข้อมูล เดโมแสดง `not found data in document` ส่วนข้อความภาษาไทยยังเป็นข้อกำหนดของ v1
-- ตัวอ่าน Markdown และ TXT คืนข้อความพร้อมช่วงบรรทัด ส่วนตัวอ่าน PDF คืนข้อความตามเลขหน้าจริงและรักษาลำดับหน้าว่าง โดยดึงข้อความและตรวจจำนวนหน้าจาก snapshot เดียวกัน PDF ที่ดึงข้อความไม่ได้ทั้งไฟล์จะคืน error
-- เทสต์ตัวอ่านผ่าน 11 เคสใน Git Bash ที่มี `pdftotext` และ `pdfinfo` งานถัดไปของ M1 คือการตั้งค่าเครื่องมือ PDF และแสดงผลตรวจข้อความรายหน้า จากนั้นจะต่อการแบ่ง chunk และนำเข้าไฟล์จริง
+- ตัวอ่าน Markdown และ TXT คืนข้อความพร้อมช่วงบรรทัด ส่วนตัวอ่าน PDF ใช้ `ledongthuc/pdf` อ่านจาก bytes ชุดเดียวและเก็บเลขหน้าจริงพร้อมหน้าว่าง PDF ที่ดึงข้อความไม่ได้ทั้งไฟล์จะคืน error
+- `ingest --inspect` แสดงข้อความจาก PDF ในเครื่องพร้อมเลขหน้าที่ดึงข้อความไม่ได้ โหมดนี้ใช้งานได้โดยไม่ต้องมี `.env` หรือ credentials
 
 วิธีรันและผลทดสอบอยู่ในแผน implement [เดโม CLI](IMPLEMENTATION_PLAN.md#smoke-tests) · [ตัวอ่านเอกสาร](IMPLEMENTATION_PLAN.md#document-reader-tests)
 
@@ -111,13 +111,13 @@ v1 รองรับการซิงก์ทั้งโฟลเดอร�
 - ระบบโหลด config จาก `.env` ผ่าน dotenv loader และอ่าน environment variables เข้า config struct
 - ใช้ `.env` ใน working directory เป็นค่าเริ่มต้น และรองรับ persistent flag `--env-file` เพื่อเลือกไฟล์ env อย่างชัดเจน
 - ค่าจาก environment ที่มีอยู่แล้วมีลำดับความสำคัญสูงกว่าค่าในไฟล์ env ใช้ loader แบบง่ายที่อ่านค่าตรงเข้า struct โดยค่าเริ่มต้นของบริการที่เสนอแสดงใน `.env.example`
-- Config loader อยู่ใน `internal/config/config.go` โดย root โหลดครั้งเดียวผ่าน `PersistentPreRunE` แล้วส่ง `*config.Config` ให้ constructors ของ `ingest` และ `ask`
+- Config loader อยู่ใน `internal/config/config.go` โดย root โหลดผ่าน `PersistentPreRunE` สำหรับ `ask` และ `ingest` โหมดนำเข้า ส่วน `ingest --inspect` อ่าน PDF โดยตรง
 - Relative paths ภายใน config อ้างอิง directory ของไฟล์ env ที่เลือก ส่วน path ที่ส่งให้ `ingest` อ้างอิง working directory และต้องอยู่ภายในโฟลเดอร์หลัก
 - ไฟล์ env ที่เลือกต้องอ่านได้ และค่าที่จำเป็นต้องผ่านการตรวจก่อนสร้าง clients หรือเริ่มเขียนข้อมูล
 - `--help` ต้องแสดงได้โดยไม่ต้องโหลด credentials หรือเชื่อมต่อบริการ
 - มี `.env.example` สำหรับอธิบายค่าที่ต้องกำหนด โดยใช้ placeholder สำหรับ API key
 
-Loader ปัจจุบันอ่าน config 8 ค่า รวม `GEMINI_GENERATION_MODEL` ส่วนการ resolve paths เทียบกับไฟล์ env และ config สำหรับ top-k, PDF, chunking และ state จะเพิ่มตามระยะที่ใช้
+Loader ปัจจุบันอ่าน config 8 ค่า การ resolve path ของ docs root และ config สำหรับ top-k, chunking และ state จะเพิ่มตามระยะที่ใช้
 
 ```bash
 rag --env-file ./.env ingest ./docs

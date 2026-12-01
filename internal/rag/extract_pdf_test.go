@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,27 +62,15 @@ func TestReadPDFCorruptFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command("pdftotext", "-enc", "UTF-8", "-eol", "unix", path, "-")
-	_, cmdErr := cmd.Output()
-
-	var exitErr *exec.ExitError
-	if !errors.As(cmdErr, &exitErr) {
-		t.Fatalf("expected pdftotext to exit with an error, got %v", cmdErr)
-	}
-	wantDetail := strings.TrimSpace(string(exitErr.Stderr))
-	if wantDetail == "" {
-		t.Fatal("expected pdftotext to write an error to stderr")
-	}
-
-	_, err := ReadPDF(context.Background(), path)
+	blocks, err := ReadPDF(context.Background(), path)
 	if err == nil {
 		t.Fatal("expected ReadPDF to return an error for a corrupt PDF")
 	}
 	if !strings.Contains(err.Error(), filepath.Base(path)) {
 		t.Errorf("error %q does not contain the filename %q", err, filepath.Base(path))
 	}
-	if !strings.Contains(err.Error(), wantDetail) {
-		t.Errorf("error %q does not contain pdftotext stderr %q", err, wantDetail)
+	if blocks != nil {
+		t.Errorf("got %v blocks, want nil", blocks)
 	}
 }
 
@@ -146,23 +133,6 @@ func TestReadPDFThaiText(t *testing.T) {
 	}
 }
 
-func TestReadPDFMissingPDFToText(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-
-	const fixture = "testdata/two-pages.pdf"
-	blocks, err := ReadPDF(context.Background(), fixture)
-	if !errors.Is(err, exec.ErrNotFound) {
-		t.Fatalf("expected pdftotext lookup error, got %v", err)
-	}
-	if !strings.Contains(err.Error(), filepath.Base(fixture)) {
-		t.Errorf("error %q does no contain the filename %q",
-			err, filepath.Base(fixture))
-	}
-	if blocks != nil {
-		t.Errorf("got %v blocks, want nil", blocks)
-	}
-}
-
 func TestReadPDFCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -182,10 +152,49 @@ func TestReadPDFMissingFile(t *testing.T) {
 
 	blocks, err := ReadPDF(context.Background(), path)
 	if !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("expected pdftotext to fail opening the file, go %v", err)
+		t.Fatalf("expected os.ErrNotExist, got %v", err)
 	}
 	if !strings.Contains(err.Error(), name) {
 		t.Errorf("error %q does not contain filename %q", err, name)
+	}
+	if blocks != nil {
+		t.Errorf("got %v blocks, want nil", blocks)
+	}
+}
+
+func TestReadPDFPagesCanceledDuringExtraction(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var pagesRead []int
+	blocks, err := readPDFPages(ctx, "three-pages.pdf", 3, func(page int) (string, error) {
+		pagesRead = append(pagesRead, page)
+		if page == 2 {
+			cancel()
+		}
+		return "page text", nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+	if blocks != nil {
+		t.Errorf("got %v blocks, want nil", blocks)
+	}
+	if len(pagesRead) != 2 || pagesRead[0] != 1 || pagesRead[1] != 2 {
+		t.Errorf("read pages %v, want [1 2]", pagesRead)
+	}
+}
+
+func TestReadPDFPagesRejectsPartialExtraction(t *testing.T) {
+	pageErr := errors.New("invalid page contents")
+	blocks, err := readPDFPages(context.Background(), "two-pages.pdf", 2, func(page int) (string, error) {
+		if page == 2 {
+			return "", pageErr
+		}
+		return "page text", nil
+	})
+	if !errors.Is(err, pageErr) || !strings.Contains(err.Error(), "page 2") {
+		t.Errorf("expected page 2 error wrapping %v, got %v", pageErr, err)
 	}
 	if blocks != nil {
 		t.Errorf("got %v blocks, want nil", blocks)

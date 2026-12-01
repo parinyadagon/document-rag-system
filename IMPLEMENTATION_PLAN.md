@@ -1,7 +1,7 @@
 # แผน implement Document RAG System v1
 
 - วันที่: 26 พฤศจิกายน 2026
-- อัปเดตล่าสุด: 30 พฤศจิกายน 2026
+- อัปเดตล่าสุด: 1 ธันวาคม 2026
 - อ้างอิง: [PRD](PRD.md)
 - สถานะ: แผนงานสำหรับผู้ใช้ implement เอง เกณฑ์จบแต่ละระยะต้องยืนยันด้วยผลทดสอบจริง
 
@@ -14,7 +14,7 @@
 | ระยะ | ทำอะไร | ใช้วิธีไหน | เพราะอะไร |
 |---|---|---|---|
 | M0 | เตรียมโปรเจกต์และตรวจเครื่องมือ | Go module เดียว, Cobra CLI, config จาก `.env`, Qdrant Docker และทดสอบ API ด้วย input สั้น | พบปัญหา SDK, โมเดล และเครื่องมือก่อนต่อ flow ทั้งระบบ |
-| M1 | อ่านเอกสารพร้อมตำแหน่ง | อ่าน Markdown/TXT ด้วย Go และ PDF ด้วย Poppler `pdftotext` | ตำแหน่งอ้างอิงต้องถูกตั้งแต่ขั้นอ่าน |
+| M1 | อ่านเอกสารพร้อมตำแหน่ง | อ่าน Markdown/TXT ด้วย Go และ PDF ด้วย `ledongthuc/pdf` | ตำแหน่งอ้างอิงต้องถูกตั้งแต่ขั้นอ่าน |
 | M2 | แบ่ง chunk และกำหนดข้อมูลร่วม | แบ่งตามย่อหน้า จำกัดด้วย Unicode characters และตรวจ tokens | รักษาเนื้อหาที่เกี่ยวข้องกันและรองรับภาษาไทย |
 | M3 | นำเข้าไฟล์เดียวอย่างครบวงจร | Hash, revision, Qdrant และ manifest ที่บันทึกแบบ atomic | รองรับ retry และรักษาข้อมูลเดิมเมื่ออัปเดตล้มเหลว |
 | M4 | ค้นและแสดงหลักฐาน | Query embedding, top 6 และ filter active revisions | ตรวจคุณภาพค้นหาได้แยกจากคุณภาพคำตอบ |
@@ -26,18 +26,18 @@
 
 ### 1.1 ความคืบหน้าจาก repository
 
-สถานะ ณ 30 พฤศจิกายน 2026
+สถานะ ณ 1 ธันวาคม 2026
 
 | ส่วน | มีแล้ว | ยังต้องทำ |
 |---|---|---|
-| CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` รวมโมเดลสร้างคำตอบ | ตรวจ arguments และ config เพิ่ม รวมถึง resolve paths และตรวจขอบเขต docs root |
-| ตัวอ่านเอกสาร | อ่าน Markdown/TXT พร้อมช่วงบรรทัด และ PDF พร้อมเลขหน้า ตรวจจำนวนหน้าจาก snapshot เดียวกัน | ตั้งค่าเครื่องมือ PDF, ทดสอบเมื่อจำนวนหน้าไม่ตรง และแสดงผลตรวจข้อความรายหน้า |
+| CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
+| ตัวอ่านเอกสาร | อ่าน Markdown/TXT พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown/TXT และทดสอบ TXT ที่อ่านสำเร็จ |
 | `ingest` | สร้าง document embedding แล้ว upsert point ตัวอย่างใน `rag_demo` | เชื่อมตัวอ่านไฟล์จริง, chunking, manifest และซิงก์โฟลเดอร์ |
 | `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v1` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
 - ทดสอบ `ask` กับ Qdrant และ Gemini จริงแล้วทั้งคำถามที่มีคำตอบพร้อมอ้างอิงและคำถามที่หลักฐานไม่พอ ดู [ผลเดโม](#smoke-tests)
-- `go test ./... -count=1 -v` ผ่านใน Git Bash โดยรันเทสต์ตัวอ่าน 11 ตัว ดู [Document reader tests](#document-reader-tests)
+- `go test ./... -count=1 -v` ผ่านใน Git Bash ด้วย `CGO_ENABLED=0` และ `PATH` ที่มีเฉพาะ Go ดู [Document reader tests](#document-reader-tests)
 - เทสต์ที่เรียก Qdrant และ Gemini ใช้ build tag `integration` มีคำสั่งใน [Smoke tests](#smoke-tests)
 - การตรวจครั้งก่อนยืนยัน CLI help, รูปแบบ Compose และการ compile integration tests
 
@@ -51,9 +51,10 @@
 | Qdrant Go client | v1.20.3 |
 | Google GenAI SDK | v1.79.1 |
 | Google ADK for Go | v2.8.0 |
+| `ledongthuc/pdf` | `v0.0.0-20261125152515-e8918f005efa` |
 | Qdrant image ใน Compose | v1.20.2 |
 
-เวอร์ชันเครื่องมือ PDF ที่ใช้ทดสอบอยู่ใน [Document reader tests](#document-reader-tests) ส่วนเวอร์ชัน Qdrant ที่กำลังรันยังต้องตรวจเพิ่ม
+เวอร์ชัน Qdrant ที่กำลังรันยังต้องตรวจเพิ่ม
 
 ## 2. รูปแบบโค้ดและเครื่องมือ
 
@@ -65,16 +66,16 @@
 |---|---|---|
 | `cmd/rag/main.go` | เรียก Execute, แสดง error และกำหนด exit code | มีแล้ว |
 | `cmd/rag/root.go` | ประกอบ commands, persistent flag และโหลด config ก่อน RunE | มีแล้ว |
-| `cmd/rag/ingest.go` | รับ path และเรียก flow นำเข้า | บันทึกข้อความตัวอย่างลง Qdrant |
+| `cmd/rag/ingest.go` | รับ path และเรียก flow นำเข้า | บันทึกข้อมูลตัวอย่าง และใช้ `--inspect` ตรวจผลอ่าน PDF |
 | `cmd/rag/ask.go` | รับคำถามและเรียก flow ค้นหา/สร้างคำตอบ | ค้นและตอบจากข้อมูลตัวอย่างพร้อมอ้างอิง |
-| `internal/config/config.go` | โหลด `.env` เป็น Config struct | มีแบบง่ายแล้ว ยังไม่ resolve paths |
+| `internal/config/config.go` | โหลด `.env` เป็น Config struct | ใช้กับ `ask` และ `ingest` โหมดนำเข้า |
 | `internal/rag/gemini.go` | Gemini client และ embeddings | มี `NewGeminiClient`, `EmbedDocument` และ `EmbedQuery` ส่วนการนับ tokens ยังต้องทำ |
 | `internal/rag/qdrant.go` | Qdrant client และ point operations | มี `NewQdrantClient` และ `SeedDemoPoint` |
 | `internal/rag/qdrant_test.go` | Integration test ของ HealthCheck | มีแล้ว ใช้ build tag integration |
 | `internal/rag/gemini_integration_test.go` | Integration test ของ document embeddings ไทย/อังกฤษ | มีแล้ว ใช้ build tag integration |
 | `internal/rag/types.go` | ข้อมูลเอกสาร chunk และคำตอบเมื่อจำเป็นต้องใช้ร่วมกัน | ตามแผน M1–M5 |
 | `internal/rag/extract.go` | อ่าน PDF, Markdown และ TXT พร้อมตำแหน่งต้นฉบับ | มี `TextBlock`, `ReadTextFile` และ `ReadPDF` |
-| `internal/rag/extract_test.go`, `internal/rag/extract_pdf_test.go` | ตรวจข้อความ ตำแหน่งต้นฉบับ และกรณีที่อ่านไฟล์ไม่ได้ | มีเทสต์ตัวอ่าน 11 ตัว |
+| `internal/rag/extract_test.go`, `internal/rag/extract_pdf_test.go` | ตรวจข้อความ ตำแหน่งต้นฉบับ และกรณีที่อ่านไฟล์ไม่ได้ | รวมเทสต์การยกเลิกระหว่างหน้าและการทิ้งข้อความบางส่วนเมื่อหน้าใดอ่านไม่ได้ |
 | `internal/rag/testdata/` | เก็บ PDF ตัวอย่างสำหรับเทสต์ตัวอ่าน | มี PDF ภาษาไทย อังกฤษ หน้าว่าง และรูปภาพล้วน |
 | `internal/rag/chunk.go` | แบ่งข้อความและคงตำแหน่งต้นฉบับ | ตามแผน M2 |
 | `internal/rag/manifest.go` | โหลด บันทึก และตรวจ manifest | ตามแผน M3 |
@@ -99,14 +100,14 @@
 | Embedding | Official SDK `google.golang.org/genai` | เรียก API และกำหนด task type โดยตรง |
 | Answer agent | ADK Go `google.golang.org/adk/v2` | ใช้ ADK ตามขอบเขตที่ตกลง และกำหนด output schema ได้ |
 | Vector database | Official Qdrant Go client | ใช้ payload filter และ point operations โดยตรง |
-| PDF | เรียก Poppler `pdftotext` ผ่าน `exec.CommandContext` | ใช้ตัวอ่าน PDF ที่มีอยู่และเก็บ page breaks ได้ |
+| PDF | อ่านด้วย `github.com/ledongthuc/pdf` | อ่านทีละหน้าใน Go และเก็บเลขหน้าต้นฉบับ |
 | Hash | `crypto/sha256` | ตรวจเนื้อหาที่เปลี่ยนได้โดยไม่พึ่งเวลาแก้ไขไฟล์ |
 | Point ID | Deterministic UUID เช่นใช้ `github.com/google/uuid` | Upsert ซ้ำเป็น point เดิม และไม่ต้องเขียนรูปแบบ UUID เอง |
 | Lock | OS file lock เช่น `github.com/gofrs/flock` | รองรับการกัน process ซ้อนและมี implementation สำหรับ Windows |
 | Atomic manifest | Atomic writer ที่รองรับ Windows เช่น `github.com/natefinch/atomic` | รักษา manifest เดิมเมื่อเขียนใหม่ไม่สำเร็จ |
 | Tests | Go `testing` และ integration tests กับ Qdrant | ตรวจ logic ในเครื่องได้ และพิสูจน์ filter/updates กับฐานข้อมูลจริง |
 
-เครื่องมือ PDF และ packages สำหรับ lock/atomic write เป็นข้อเสนอสำหรับ implement ต้องทดสอบกับ Windows และไฟล์จริงก่อนยึดเป็น dependency ถาวร
+Packages สำหรับ lock และ atomic write เป็นข้อเสนอ ต้องทดสอบกับ Windows ก่อนยึดเป็น dependency ถาวร
 
 Cobra และ `.env` เป็นข้อกำหนดที่ผู้ใช้เลือกแล้ว ใช้ `godotenv.Load` กับไฟล์ที่เลือกเพียงไฟล์เดียว โดย environment ที่มีอยู่แล้วมีลำดับความสำคัญสูงกว่าค่าในไฟล์ ([Cobra](https://github.com/spf13/cobra), [godotenv](https://github.com/joho/godotenv))
 
@@ -120,27 +121,27 @@ Go ระบุว่า `os.Rename` ไม่รับประกัน atomic
 
 ### งานและวิธีทำ
 
-เครื่องหมายเสร็จหมายถึงมี implementation หรือผลตรวจตามรายการนั้น งาน M0 ที่ยังเปิดอยู่รวมถึงการ resolve paths เครื่องมือ PDF และการนับ tokens
+เครื่องหมายเสร็จหมายถึงมี implementation หรือผลตรวจตามรายการนั้น งาน M0 ที่ยังเปิดอยู่รวมถึงการ resolve path ของ docs root และการนับ tokens
 
 - [x] สร้าง Go module และ Cobra root command พร้อม subcommands `ingest` และ `ask` โดยใช้ `RunE` และ argument validation
 - [x] เพิ่ม persistent flag `--env-file` ค่าเริ่มต้น `.env` และโหลดค่าผ่าน `PersistentPreRunE` ก่อนสร้าง clients ของคำสั่งที่ทำงานจริง
 - [x] ให้ `--help` แสดงได้โดยไม่ต้องมี `.env`, API key หรือการเชื่อมต่อ Qdrant
 - [x] โหลดไฟล์ `.env` ที่เลือกด้วย `godotenv.Load` หากไฟล์หายหรืออ่านไม่ได้ ให้แจ้ง error พร้อม path ของไฟล์
 - [x] ใช้ `internal/config.Config` อ่าน environment ที่ตั้งไว้แล้วก่อนค่าจาก `.env` โดย loader แบบง่ายยังไม่มี fallback defaults ของค่าบริการ
-- [x] เพิ่ม fields สำหรับ API key, docs root, Qdrant host/port/collection, embedding model/dimensions และ generation model รวม 8 ค่า
+- [x] เพิ่ม config สำหรับ API key, docs root, Qdrant, embedding และ generation
 - [ ] ตรวจ config ให้ครบก่อนสร้าง clients ปัจจุบันตรวจ port, dimensions, API key และ embedding model ใน loader ส่วน docs root ตรวจใน handlers และ host/collection ยังไม่ได้ตรวจค่าว่าง
-- [ ] Resolve relative paths ของ docs root, state directory และ executable paths ที่ระบุเป็น path เทียบกับ directory ของไฟล์ `.env` แล้วเก็บ root ที่ resolve แล้วใน manifest ชื่อ executable เปล่าให้ค้นผ่าน PATH
+- [ ] Resolve path ของ docs root และ state directory เทียบกับไดเรกทอรีของ `.env` แล้วเก็บ root ที่ resolve แล้วใน manifest
 - [x] สร้าง `compose.yml` สำหรับ Qdrant พร้อม named volume บน Windows และ bind ports 6333/6334 เฉพาะ localhost รูปแบบ Compose ผ่านการตรวจแล้ว
 - [x] สร้าง NewQdrantClient จาก config, เรียก HealthCheck ใน CLI และเพิ่ม integration test
 - [ ] ยืนยัน TestQdrantConnection กับ service จริง รวมกรณีติดต่อไม่ได้
-- [ ] ตรวจว่ารัน `pdftotext` และ `pdfinfo` ได้จาก CLI โดยให้ config ระบุ executable path ได้
+- [x] ตรวจว่า `ingest --inspect` อ่าน PDF ได้ด้วยไลบรารี Go
 - [x] สร้าง NewGeminiClient และ EmbedDocument ด้วย RETRIEVAL_DOCUMENT พร้อม integration test ข้อความไทย/อังกฤษ
 - [ ] ยืนยัน TestGeminiEmbedding กับ Gemini จริงและบันทึกผล
 - [x] เพิ่ม `EmbedQuery` ด้วย `RETRIEVAL_QUERY` ให้ `ask` และทดสอบคำถามสั้น ๆ กับ Gemini
 - [ ] ทดสอบการนับ tokens ของ embedding model ที่เลือก ก่อนกำหนด input budget สำหรับเอกสารจริง
 - [x] ทดสอบ ADK เรียก generation model ที่ตั้งไว้และอ่าน JSON ตาม schema จากหลักฐานตัวอย่าง
 - [x] บันทึก Go version, dependency versions และ Qdrant image tag ที่พบใน repository ตามตารางส่วน 1.1
-- [ ] ตรวจและบันทึก Poppler version กับเวอร์ชัน service ที่เรียกจริง
+- [ ] ตรวจเวอร์ชันของ Qdrant service ที่เรียกจริง
 - [x] เพิ่ม `.env.example` และ `.gitignore` สำหรับไฟล์ env ที่ใช้งานจริง, state และ build output โดยเก็บ `.env.example` ใน repository ได้
 
 ใช้ค่าโมเดลเริ่มต้นใน PRD ก่อน หากบัญชีเรียกโมเดลไม่ได้ ให้เลือกโมเดลที่รองรับและบันทึกค่าก่อนสร้างดัชนีจริง การเปลี่ยน embedding model ภายหลังต้อง rebuild
@@ -172,7 +173,6 @@ GEMINI_EMBEDDING_DIMENSIONS=3072
 |---|---|---|
 | `RAG_TOP_K=6` | จำนวนผลค้นหา พร้อม field `TopK int` และการตรวจค่าบวกใน config.Load | M4 |
 | `RAG_CHUNK_SIZE=1500`, `RAG_CHUNK_OVERLAP=200` | เป้าหมายขนาด chunk และ overlap | M2 |
-| `PDFTOTEXT_PATH=pdftotext`, `PDFINFO_PATH=pdfinfo` | ตำแหน่งเครื่องมือ PDF | M1 |
 | `RAG_STATE_DIR=./.rag` | ที่เก็บ manifest และ lock | M3 |
 
 หากไม่ระบุ `--env-file` จะโหลด `.env` ใน working directory ปัจจุบัน Loader ปัจจุบันยังเก็บ docs root เป็นข้อความตาม env การ resolve paths เทียบกับไฟล์ env และการตรวจว่า positional path อยู่ใน docs root ยังต้องทำเพิ่ม
@@ -227,34 +227,38 @@ Qdrant แนะนำ persistent storage สำหรับการรัน�
 
 - [x] เตรียม PDF ภาษาไทยและอังกฤษ พร้อมเคสหน้าว่าง รูปภาพล้วน และไฟล์เสีย เทสต์สร้างไฟล์เสียในโฟลเดอร์ชั่วคราว
 - [x] อ่าน Markdown/TXT ด้วย `ReadTextFile` ตรวจ UTF-8 และรักษาข้อความต้นฉบับพร้อมช่วงบรรทัดที่เริ่มจาก 1
-- [x] อ่าน PDF ต้นฉบับครั้งเดียว เขียน bytes ลงไฟล์ชั่วคราว ปิดไฟล์ก่อนเรียก `pdftotext` และ `pdfinfo` ด้วย path เดียวกัน แล้วลบไฟล์ชั่วคราวเมื่อจบ
-- [x] เรียกคำสั่งด้วย `exec.CommandContext` โดยใช้ timeout ร่วมกัน 30 วินาที และแยก `stderr` ของ `pdftotext` จากข้อความเอกสาร
-- [x] แยกหน้าจาก form feed ตัดตัวคั่นท้ายออกหนึ่งตัว เทียบจำนวนหน้ากับ `pdfinfo` และเก็บหน้าว่างไว้ตามลำดับจริง
+- [x] อ่าน PDF ต้นฉบับครั้งเดียว แล้วส่ง bytes ให้ `ledongthuc/pdf` อ่านทีละหน้าใน Go
+- [x] ใช้กรอบเวลา 30 วินาที ตรวจ `context` ก่อนอ่านและหลังไลบรารีคืนผลในแต่ละหน้า การอ่านหน้าที่เริ่มแล้วอาจใช้เวลาเกินกรอบนี้
+- [x] อ่านหน้าตามจำนวนที่ parser รายงาน ตรวจหน้าที่หาย และเก็บหน้าว่างไว้ตามลำดับจริง
 - [x] คืน `TextBlock` ที่มีข้อความและ path ต้นฉบับ พร้อมเลขหน้า PDF หรือช่วงบรรทัด Markdown/TXT
-- [ ] เพิ่มเทสต์กรณีจำนวนหน้าจาก `pdfinfo` ไม่ตรงกับจำนวนหน้าที่แยกได้ หรือรัน `pdfinfo` ไม่สำเร็จ
-- [ ] รองรับ `PDFTOTEXT_PATH` และ `PDFINFO_PATH` ใน `.env` แล้วทดสอบทั้งสองคำสั่งจาก Poppler ชุดเดียวกัน
-- [ ] เพิ่มผลสำหรับตรวจข้อความรายหน้าและช่วงบรรทัด พร้อมระบุเลขหน้าที่ดึงข้อความไม่ได้
-- [ ] ตรวจ TXT ที่อ่านได้และเทียบข้อความกับ PDF คู่มือจริงก่อนต่อ embedding
+- [x] ทดสอบ PDF เสีย ไฟล์หาย PDF รูปภาพล้วน และการยกเลิกระหว่างหน้า กรณีผิดพลาดไม่คืนข้อความบางส่วน
+- [x] แสดงข้อความรายหน้าด้วย `ingest --inspect` พร้อมระบุเลขหน้าที่ดึงข้อความไม่ได้
+- [x] ตรวจข้อความภาษาไทยและเลขหน้าจาก PDF ใน `testdata` ด้วย CLI
+- [ ] เพิ่มผลสำหรับตรวจช่วงบรรทัดของ Markdown/TXT และทดสอบ TXT ที่อ่านสำเร็จ
 
 เมื่อทำ M3 ให้ flow นำเข้าใช้ bytes ชุดเดียวกันสำหรับคำนวณ hash และดึงข้อความ ปัจจุบัน `ReadPDF` เก็บ bytes ไว้ใช้ภายในตัวอ่าน
 
-`pdftotext` รองรับ UTF-8, stdout และ page breaks เริ่มด้วย reading order ปกติ แล้วตรวจว่าข้อความไทยและชื่อค่าตั้งค่าออกมาถูกต้องกับไฟล์จริง ([คู่มือ Poppler ใน source mirror](https://skia.googlesource.com/third_party/poppler/+/master/utils/pdftotext.1))
+ตัวอ่านแปลงคำสั่งขึ้นบรรทัดใหม่เป็น newline โดยตรง ส่วนข้อความจาก PDF ใช้ encoding ของฟอนต์ในหน้า วิธีนี้รักษาอักขระไทยในไฟล์ทดสอบที่ฟอนต์ใช้ byte `0x0A` แทนสระ
 
 เปิดเทียบผลที่ดึงได้กับ PDF ต้นฉบับ โดยตรวจลำดับข้อความ อักขระภาษาไทย และเลขหน้าที่ใช้เป็นแหล่งอ้างอิงก่อนต่อ embedding
 
 ### Document reader tests
 
-รันจากโฟลเดอร์หลักของโปรเจกต์ใน Git Bash ให้ `pdftotext` และ `pdfinfo` จากชุด Poppler อยู่ใน `PATH` ของ shell เดียวกับที่รัน `go test`
+รันจากโฟลเดอร์หลักของโปรเจกต์ใน Git Bash เทสต์ตัวอ่านใช้ไฟล์ที่มีอยู่ใน repo และไลบรารี Go
 
 ```bash
-command -v pdftotext
-command -v pdfinfo
-go test ./internal/rag -run '^TestRead(PDF|TextFile)' -count=1 -v
+go test ./... -count=1 -v
 ```
 
-ถ้าขึ้น `exec: "pdfinfo": executable file not found in %PATH%` ให้เพิ่มโฟลเดอร์ `Library/bin` ของชุด Poppler สำหรับ Windows ลงใน User `PATH` แล้วเปิด Git Bash ใหม่ จากนั้นรัน `command -v pdfinfo` อีกครั้ง เทสต์ PDF เรียกโปรแกรมภายนอกและรวมอยู่ใน `go test ./...` [Poppler สำหรับ Windows](https://github.com/oschwartz10612/poppler-windows/releases)
+ใช้ `ingest --inspect` ดูข้อความและเลขหน้าที่ดึงข้อความไม่ได้ โหมดนี้ใช้ได้โดยไม่ต้องมี `.env` หรือ credentials
 
-ผลตรวจล่าสุดผ่าน 11 เทสต์ โดยเป็น PDF 9 เทสต์และ Markdown/TXT 2 เทสต์ ครอบคลุมข้อความไทย หน้าว่าง PDF เสีย รูปภาพล้วน ไฟล์หาย และการยกเลิกก่อนอ่าน รอบนี้ Git Bash พบ `pdftotext` จาก Xpdf 4.06 และ `pdfinfo` จาก Poppler 26.11.0 การทดสอบทั้งสองคำสั่งจาก Poppler ชุดเดียวกันยังอยู่ในรายการงานด้านบน
+```bash
+go run ./cmd/rag ingest --inspect internal/rag/testdata/blank-middle-page.pdf
+```
+
+ผลตรวจล่าสุดผ่านเมื่อกำหนด `CGO_ENABLED=0` และให้ `PATH` มีเฉพาะ Go ครอบคลุมข้อความไทย หน้าว่าง PDF เสีย รูปภาพล้วน ไฟล์หาย และการยกเลิกระหว่างหน้า
+
+ลอง `ingest --inspect` กับไฟล์ภาษาไทยใน repository ได้ 2 หน้า หน้า 1 มีข้อความ `คู่มือติดตั้ง` และหน้า 2 มีข้อความ `ระบบจะรอ 30 วินาที` [ไฟล์ทดสอบภาษาไทย](internal/rag/testdata/thai%20setup.pdf)
 
 ### เหตุผลและเกณฑ์จบ
 
@@ -452,7 +456,7 @@ rag --env-file ./.env.next ask "คำถามที่รู้คำตอบ
 
 ## 11. งานถัดไปจากสถานะปัจจุบัน
 
-1. ปิด M1 โดยตั้งค่าเครื่องมือ PDF ผ่าน `.env` เพิ่มผลสำหรับตรวจข้อความและเลขหน้าที่ดึงไม่ได้ แล้วเพิ่มเทสต์เมื่อจำนวนหน้าไม่ตรงกัน
+1. ปิด M1 โดยเพิ่มผลตรวจช่วงบรรทัด Markdown/TXT และทดสอบ TXT ที่อ่านสำเร็จ
 2. ทำ M2 และ M3 เพื่อแบ่งข้อความเป็น chunks แล้วนำเข้าไฟล์เดียวพร้อม hash, revision และ manifest
 3. ต่อ `SearchChunks` และ `GenerateAnswer` กับดัชนีจากไฟล์จริง ตรวจคำตอบ อ้างอิง และการค้นข้ามภาษาตาม M4–M5
 

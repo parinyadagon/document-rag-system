@@ -3,14 +3,15 @@ package rag
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/ledongthuc/pdf"
 )
 
 type TextBlock struct {
@@ -53,100 +54,155 @@ func ReadTextFile(path string) (TextBlock, error) {
 }
 
 func ReadPDF(ctx context.Context, path string) ([]TextBlock, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("read PDF %q: %w", path, err)
 	}
-
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read PDF %q: %w", path, err)
 	}
 
-	snapshot, err := os.CreateTemp("", "rag-*.pdf")
+	blocks, err := extractPDF(ctx, path, data)
 	if err != nil {
-		return nil, fmt.Errorf("create snapshot for PDF %q: %w", path, err)
+		return nil, fmt.Errorf("read PDF %q: %w", path, err)
 	}
-	input := snapshot.Name()
-	defer os.Remove(input)
-
-	_, writeErr := snapshot.Write(data)
-	closeErr := snapshot.Close()
-
-	if writeErr != nil {
-		return nil, fmt.Errorf("write snapshot for PDF %q: %w", path, writeErr)
-	}
-	if closeErr != nil {
-		return nil, fmt.Errorf("close snapshot for PDF %q: %w", path, closeErr)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "pdftotext",
-		"-enc", "UTF-8", "-eol", "unix", input, "-",
-	)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	output, err := cmd.Output()
-	if err != nil {
-		if detail := strings.TrimSpace(stderr.String()); detail != "" {
-			return nil, fmt.Errorf("extract PDF %q; %w: %s", path, err, detail)
-		}
-		return nil, fmt.Errorf("extract PDF %q: %w", path, err)
-	}
-
-	pages := strings.Split(strings.TrimSuffix(string(output), "\f"), "\f")
-	pageCount, err := readPDFPageCount(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	if len(pages) != pageCount {
-		return nil, fmt.Errorf("PDF %q: pdftotext returned %d pages, pfdinfo reported %d",
-			path, len(pages), pageCount)
-	}
-
-	blocks := make([]TextBlock, 0, len(pages))
-	hasText := false
-
-	for i, page := range pages {
-		text := strings.TrimSpace(page)
-		if text != "" {
-			hasText = true
-		}
-		blocks = append(blocks, TextBlock{
-			Text:       text,
-			SourcePath: path,
-			Page:       i + 1,
-		})
-	}
-
-	if !hasText {
-		return nil, fmt.Errorf("PDF %q contains no extractable text", path)
-	}
-
 	return blocks, nil
 }
 
-func readPDFPageCount(ctx context.Context, path string) (int, error) {
-	output, err := exec.CommandContext(ctx, "pdfinfo", path).Output()
+func extractPDF(ctx context.Context, path string, data []byte) (blocks []TextBlock, err error) {
+	currentPage := 0
+	defer func() {
+		if cause := recover(); cause != nil {
+			blocks = nil
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				err = ctxErr
+			} else if currentPage > 0 {
+				err = fmt.Errorf("page %d: malformed PDF: %v", currentPage, cause)
+			} else {
+				err = fmt.Errorf("malformed PDF: %v", cause)
+			}
+		}
+	}()
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	reader, err := pdf.NewReader(bytes.NewReader(data), int64(len(data)))
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil {
-		return 0, fmt.Errorf("read page count for PDF %q: %w:", path, err)
+		return nil, err
 	}
 
-	for _, line := range strings.Split(string(output), "\n") {
-		value, found := strings.CutPrefix(line, "Pages:")
-		if !found {
-			continue
+	return readPDFPages(ctx, path, reader.NumPage(), func(pageNumber int) (string, error) {
+		currentPage = pageNumber
+		page := reader.Page(pageNumber)
+		if page.V.IsNull() {
+			return "", errors.New("page is missing from the PDF")
 		}
+		return readPDFPageText(page), nil
+	})
+}
 
-		value = strings.TrimSpace(value)
-		count, err := strconv.Atoi(value)
-		if err != nil || count < 1 {
-			return 0, fmt.Errorf("PDF %q has an invalid page count %q", path, value)
-		}
-		return count, nil
+// readPDFPageText decodes text operands with the active font. Line breaks
+// are written directly because a font can map byte 0x0A to a glyph.
+func readPDFPageText(page pdf.Page) string {
+	contents := page.V.Key("Contents")
+	if contents.IsNull() {
+		return ""
 	}
 
-	return 0, fmt.Errorf("pdfinfo did not report a page count for PDF %q", path)
+	var text strings.Builder
+	fonts := make(map[string]pdf.TextEncoding)
+	var encoding pdf.TextEncoding
+	writeText := func(value pdf.Value) {
+		raw := value.RawString()
+		if encoding != nil {
+			raw = encoding.Decode(raw)
+		}
+		text.WriteString(raw)
+	}
+
+	pdf.Interpret(contents, func(operands *pdf.Stack, op string) {
+		switch op {
+		case "BT", "T*":
+			text.WriteByte('\n')
+		case "Tf":
+			if operands.Len() != 2 {
+				panic("invalid PDF font operands")
+			}
+			operands.Pop() // font size
+			name := operands.Pop().Name()
+			if _, ok := fonts[name]; !ok {
+				font := page.Font(name)
+				if !font.V.IsNull() {
+					fonts[name] = font.Encoder()
+				} else {
+					fonts[name] = nil
+				}
+			}
+			encoding = fonts[name]
+		case "Tj", "'", "\"":
+			value := operands.Pop()
+			if value.Kind() != pdf.String {
+				panic("invalid PDF text operand")
+			}
+			if op != "Tj" {
+				text.WriteByte('\n')
+			}
+			writeText(value)
+		case "TJ":
+			values := operands.Pop()
+			if values.Kind() != pdf.Array {
+				panic("invalid PDF text array")
+			}
+			for i := 0; i < values.Len(); i++ {
+				value := values.Index(i)
+				if value.Kind() == pdf.String {
+					writeText(value)
+				}
+			}
+		}
+		for operands.Len() > 0 {
+			operands.Pop()
+		}
+	})
+	return text.String()
+}
+
+func readPDFPages(ctx context.Context, path string, pageCount int, readPage func(int) (string, error)) ([]TextBlock, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if pageCount < 1 {
+		return nil, errors.New("PDF has no pages")
+	}
+
+	var blocks []TextBlock
+	hasText := false
+	for i := range pageCount {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		pageNumber := i + 1
+		text, err := readPage(pageNumber)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		if err != nil {
+			return nil, fmt.Errorf("page %d: %w", pageNumber, err)
+		}
+
+		text = strings.TrimSpace(text)
+		hasText = hasText || text != ""
+		blocks = append(blocks, TextBlock{Text: text, SourcePath: path, Page: pageNumber})
+	}
+	if !hasText {
+		return nil, errors.New("contains no extractable text")
+	}
+	return blocks, nil
 }
