@@ -14,7 +14,7 @@
 | ระยะ | ทำอะไร | ใช้วิธีไหน | เพราะอะไร |
 |---|---|---|---|
 | M0 | เตรียมโปรเจกต์และตรวจเครื่องมือ | Go module เดียว, Cobra CLI, config จาก `.env`, Qdrant Docker และทดสอบ API ด้วย input สั้น | พบปัญหา SDK, โมเดล และเครื่องมือก่อนต่อ flow ทั้งระบบ |
-| M1 | อ่านเอกสารพร้อมตำแหน่ง | อ่าน Markdown/TXT ด้วย Go และ PDF ด้วย `ledongthuc/pdf` | ตำแหน่งอ้างอิงต้องถูกตั้งแต่ขั้นอ่าน |
+| M1 | อ่านเอกสารพร้อมตำแหน่ง | อ่าน Markdown ด้วย Go และ PDF ด้วย `ledongthuc/pdf` | ตำแหน่งอ้างอิงต้องถูกตั้งแต่ขั้นอ่าน |
 | M2 | แบ่ง chunk และกำหนดข้อมูลร่วม | แบ่งตามย่อหน้า จำกัดด้วย Unicode characters และตรวจ tokens | รักษาเนื้อหาที่เกี่ยวข้องกันและรองรับภาษาไทย |
 | M3 | นำเข้าไฟล์เดียวอย่างครบวงจร | Hash, revision, Qdrant และ manifest ที่บันทึกแบบ atomic | รองรับ retry และรักษาข้อมูลเดิมเมื่ออัปเดตล้มเหลว |
 | M4 | ค้นและแสดงหลักฐาน | Query embedding, top 6 และ filter active revisions | ตรวจคุณภาพค้นหาได้แยกจากคุณภาพคำตอบ |
@@ -31,7 +31,7 @@
 | ส่วน | มีแล้ว | ยังต้องทำ |
 |---|---|---|
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
-| ตัวอ่านเอกสาร | อ่าน Markdown/TXT พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown/TXT และทดสอบ TXT ที่อ่านสำเร็จ |
+| ตัวอ่านเอกสาร | อ่าน Markdown พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown |
 | `ingest` | สร้าง document embedding แล้ว upsert point ตัวอย่างใน `rag_demo` | เชื่อมตัวอ่านไฟล์จริง, chunking, manifest และซิงก์โฟลเดอร์ |
 | `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v1` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
@@ -74,7 +74,7 @@
 | `internal/rag/qdrant_test.go` | Integration test ของ HealthCheck | มีแล้ว ใช้ build tag integration |
 | `internal/rag/gemini_integration_test.go` | Integration test ของ document embeddings ไทย/อังกฤษ | มีแล้ว ใช้ build tag integration |
 | `internal/rag/types.go` | ข้อมูลเอกสาร chunk และคำตอบเมื่อจำเป็นต้องใช้ร่วมกัน | ตามแผน M1–M5 |
-| `internal/rag/extract.go` | อ่าน PDF, Markdown และ TXT พร้อมตำแหน่งต้นฉบับ | มี `TextBlock`, `ReadTextFile` และ `ReadPDF` |
+| `internal/rag/extract.go` | อ่าน PDF และ Markdown พร้อมตำแหน่งต้นฉบับ | มี `TextBlock`, `ReadTextFile` และ `ReadPDF` |
 | `internal/rag/extract_test.go`, `internal/rag/extract_pdf_test.go` | ตรวจข้อความ ตำแหน่งต้นฉบับ และกรณีที่อ่านไฟล์ไม่ได้ | รวมเทสต์การยกเลิกระหว่างหน้าและการทิ้งข้อความบางส่วนเมื่อหน้าใดอ่านไม่ได้ |
 | `internal/rag/testdata/` | เก็บ PDF ตัวอย่างสำหรับเทสต์ตัวอ่าน | มี PDF ภาษาไทย อังกฤษ หน้าว่าง และรูปภาพล้วน |
 | `internal/rag/chunk.go` | แบ่งข้อความและคงตำแหน่งต้นฉบับ | ตามแผน M2 |
@@ -226,15 +226,15 @@ Qdrant แนะนำ persistent storage สำหรับการรัน�
 ### งานและวิธีทำ
 
 - [x] เตรียม PDF ภาษาไทยและอังกฤษ พร้อมเคสหน้าว่าง รูปภาพล้วน และไฟล์เสีย เทสต์สร้างไฟล์เสียในโฟลเดอร์ชั่วคราว
-- [x] อ่าน Markdown/TXT ด้วย `ReadTextFile` ตรวจ UTF-8 และรักษาข้อความต้นฉบับพร้อมช่วงบรรทัดที่เริ่มจาก 1
+- [x] อ่าน Markdown ด้วย `ReadTextFile` ตรวจ UTF-8 และรักษาข้อความต้นฉบับพร้อมช่วงบรรทัดที่เริ่มจาก 1
 - [x] อ่าน PDF ต้นฉบับครั้งเดียว แล้วส่ง bytes ให้ `ledongthuc/pdf` อ่านทีละหน้าใน Go
 - [x] ใช้กรอบเวลา 30 วินาที ตรวจ `context` ก่อนอ่านและหลังไลบรารีคืนผลในแต่ละหน้า การอ่านหน้าที่เริ่มแล้วอาจใช้เวลาเกินกรอบนี้
 - [x] อ่านหน้าตามจำนวนที่ parser รายงาน ตรวจหน้าที่หาย และเก็บหน้าว่างไว้ตามลำดับจริง
-- [x] คืน `TextBlock` ที่มีข้อความและ path ต้นฉบับ พร้อมเลขหน้า PDF หรือช่วงบรรทัด Markdown/TXT
+- [x] คืน `TextBlock` ที่มีข้อความและ path ต้นฉบับ พร้อมเลขหน้า PDF หรือช่วงบรรทัด Markdown
 - [x] ทดสอบ PDF เสีย ไฟล์หาย PDF รูปภาพล้วน และการยกเลิกระหว่างหน้า กรณีผิดพลาดไม่คืนข้อความบางส่วน
 - [x] แสดงข้อความรายหน้าด้วย `ingest --inspect` พร้อมระบุเลขหน้าที่ดึงข้อความไม่ได้
 - [x] ตรวจข้อความภาษาไทยและเลขหน้าจาก PDF ใน `testdata` ด้วย CLI
-- [ ] เพิ่มผลสำหรับตรวจช่วงบรรทัดของ Markdown/TXT และทดสอบ TXT ที่อ่านสำเร็จ
+- [ ] เพิ่มผลสำหรับตรวจช่วงบรรทัดของ Markdown
 
 เมื่อทำ M3 ให้ flow นำเข้าใช้ bytes ชุดเดียวกันสำหรับคำนวณ hash และดึงข้อความ ปัจจุบัน `ReadPDF` เก็บ bytes ไว้ใช้ภายในตัวอ่าน
 
@@ -274,7 +274,7 @@ go run ./cmd/rag ingest --inspect internal/rag/testdata/blank-middle-page.pdf
 - [ ] แบ่งตามย่อหน้าก่อน แล้วแบ่งย่อยเมื่อเกินเป้าหมายประมาณ 1,500 Unicode characters
 - [ ] ใช้ rune boundaries เมื่อจำเป็นต้องตัดข้อความ ไม่ตัดตาม byte หรือจำนวนคำที่คั่นด้วยช่องว่าง
 - [ ] ใช้ overlap ประมาณ 200 characters และบังคับให้ตำแหน่งเริ่ม chunk ถัดไปเดินหน้าเสมอ
-- [ ] จำกัด PDF chunks ให้อยู่หน้าเดียวกัน ส่วน Markdown/TXT เก็บตำแหน่งช่วงต้นฉบับก่อนปรับช่องว่าง
+- [ ] จำกัด PDF chunks ให้อยู่หน้าเดียวกัน ส่วน Markdown เก็บตำแหน่งช่วงต้นฉบับก่อนปรับช่องว่าง
 - [ ] เรียกการนับ tokens สำหรับ input ที่จะส่งจริง ตั้ง budget เริ่มต้นเผื่อไว้ เช่น 1,800 tokens แล้วแบ่งย่อยเพิ่มเมื่อเกิน
 - [ ] ตรวจ token counting ของ embedding model ใน M0 ก่อนใช้งาน อย่าถือว่าจำนวน characters หรือ tokenizer ของ generation model เป็นค่าที่ตรงกัน
 - [ ] รวมเวอร์ชันตัวอ่าน กติกา chunk, task type, embedding model และ dimensions ไว้ใน `index_signature`
@@ -456,7 +456,7 @@ rag --env-file ./.env.next ask "คำถามที่รู้คำตอบ
 
 ## 11. งานถัดไปจากสถานะปัจจุบัน
 
-1. ปิด M1 โดยเพิ่มผลตรวจช่วงบรรทัด Markdown/TXT และทดสอบ TXT ที่อ่านสำเร็จ
+1. ปิด M1 โดยเพิ่มผลตรวจช่วงบรรทัดของ Markdown
 2. ทำ M2 และ M3 เพื่อแบ่งข้อความเป็น chunks แล้วนำเข้าไฟล์เดียวพร้อม hash, revision และ manifest
 3. ต่อ `SearchChunks` และ `GenerateAnswer` กับดัชนีจากไฟล์จริง ตรวจคำตอบ อ้างอิง และการค้นข้ามภาษาตาม M4–M5
 

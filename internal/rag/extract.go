@@ -24,7 +24,7 @@ type TextBlock struct {
 
 func ReadTextFile(path string) (TextBlock, error) {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".md", ".markdown", ".txt":
+	case ".md", ".markdown":
 	default:
 		return TextBlock{}, fmt.Errorf("unsupported text file: %q", path)
 	}

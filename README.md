@@ -1,6 +1,6 @@
 # Document RAG System
 
-Document RAG System is a personal document search and question-answering project built with Go, Qdrant, Gemini, and Google's Agent Development Kit (ADK). Its first release aims to answer questions about Thai and English PDF, Markdown, and TXT files with citations to the source page or line range.
+Document RAG System is a personal document search and question-answering project built with Go, Qdrant, Gemini, and Google's Agent Development Kit (ADK). Its first release aims to answer questions about Thai and English PDF and Markdown files with citations to the source page or line range.
 
 ## Features and development status
 
@@ -10,13 +10,13 @@ Document RAG System is a personal document search and question-answering project
 - [x] **Sample retrieval** — Embed the question with Gemini and search for the sample in Qdrant.
 - [x] **Answers with citations** — Use ADK to answer from the retrieved sample and show its filename and page.
 - [x] **Insufficient evidence** — Return a no-data message when the sample does not support an answer.
-- [x] **Markdown and TXT reading** — Read UTF-8 text and preserve the original line range.
+- [x] **Markdown reading** — Read UTF-8 text and preserve the original line range.
 - [x] **PDF reading** — Extract text by page, preserve blank pages, and check the page count.
 - [x] **PDF inspection** — Use `ingest --inspect` to view extracted text and identify pages with no extractable text.
 - [ ] **File indexing** — Split documents into chunks, index them in Qdrant, and use file paths and hashes to skip unchanged files.
 - [ ] **Folder sync** — Index new or edited files and remove entries for deleted files.
 - [ ] **Cross-language search** — Find relevant passages when the question and document are in different languages, such as a Thai question about an English document.
-- [ ] **Citations to original files** — Cite the source filename and PDF page or Markdown/TXT line range.
+- [ ] **Citations to original files** — Cite the source filename and PDF page or Markdown line range.
 
 ## Getting started
 

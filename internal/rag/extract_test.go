@@ -26,7 +26,7 @@ func TestReadTextFile(t *testing.T) {
 }
 
 func TestReadTextFileInvalidUTF8(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "invalid.txt")
+	path := filepath.Join(t.TempDir(), "invalid.md")
 	if err := os.WriteFile(path, []byte{0xff}, 0600); err != nil {
 		t.Fatal(err)
 	}
