@@ -31,7 +31,7 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if inspect {
-				return inspectPDF(cmd, args[0])
+				return inspectFile(cmd, args[0])
 			}
 
 			if strings.TrimSpace(cfg.DocsRoot) == "" {
@@ -113,6 +113,22 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&inspect, "inspect", false, "Show extracted PDF pages")
 	return cmd
+}
+
+func inspectFile(cmd *cobra.Command, path string) error {
+	if strings.EqualFold(filepath.Ext(path), ".pdf") {
+		return inspectPDF(cmd, path)
+	}
+
+	block, err := rag.ReadTextFile(path)
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s\nLines %d-%d\n\n%s\n",
+		block.SourcePath, block.LineStart, block.LineEnd,
+		strings.TrimSuffix(block.Text, "\n"))
+	return err
 }
 
 func inspectPDF(cmd *cobra.Command, path string) error {

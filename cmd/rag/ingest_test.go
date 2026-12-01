@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,5 +28,26 @@ func TestIngestInspectPDFReportsBlankPage(t *testing.T) {
 	}
 	if !found || !strings.Contains(page3, "Manchester City ไม่ได้จุดโทษ") {
 		t.Errorf("expected the text to appear on page 3: %s", output.String())
+	}
+}
+
+func TestIngestInspectMarkdownReportsLineRange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.md")
+	const text = "# ตั้งค่าระบบ\n\nDefault timeout is 30 seconds.\n"
+	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	cmd := newRootCommand()
+	cmd.SetOut(&output)
+	cmd.SetArgs([]string{"ingest", "--inspect", path})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	want := path + "\nLines 1-3\n\n" + text
+	if got := output.String(); got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
