@@ -58,6 +58,28 @@ func TestChunkBlocksOverlapsLongMarkdownLine(t *testing.T) {
 	assertMarkdownChunks(t, block, want)
 }
 
+func TestChunkBlocksKeepsMarkdownCRLFLineReferences(t *testing.T) {
+	t.Run("blank line", func(t *testing.T) {
+		first := strings.Repeat("a", 400) + "\r\n" + strings.Repeat("b", 400)
+		second := strings.Repeat("c", 500) + "\r\n" + strings.Repeat("d", 500)
+		block := TextBlock{Text: first + "\r\n\r\n" + second, SourcePath: "guide.md", LineStart: 1, LineEnd: 5}
+		want := []Chunk{
+			{Text: first, SourcePath: "guide.md", LineStart: 1, LineEnd: 2},
+			{Text: second, SourcePath: "guide.md", LineStart: 4, LineEnd: 5},
+		}
+		assertMarkdownChunks(t, block, want)
+	})
+	t.Run("line break at the limit", func(t *testing.T) {
+		first := strings.Repeat("ก", 1500)
+		block := TextBlock{Text: first + "\r\nSecond line.", SourcePath: "guide.md", LineStart: 1, LineEnd: 2}
+		want := []Chunk{
+			{Text: first, SourcePath: "guide.md", LineStart: 1, LineEnd: 1},
+			{Text: "Second line.", SourcePath: "guide.md", LineStart: 2, LineEnd: 2},
+		}
+		assertMarkdownChunks(t, block, want)
+	})
+}
+
 func assertMarkdownChunks(t *testing.T, block TextBlock, want []Chunk) {
 	t.Helper()
 	got := ChunkBlocks([]TextBlock{block})

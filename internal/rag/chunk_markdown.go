@@ -32,20 +32,33 @@ func markdownChunkBoundary(runes []rune) (end, next int) {
 		return len(runes), len(runes)
 	}
 
-	lineBreak := 0
-	for i := maxChunkRunes; i > 0; i-- {
+	lineEnd, lineNext := 0, 0
+	// An LF can sit one rune past the limit when a CRLF starts at it.
+	for i := min(maxChunkRunes+1, len(runes)-1); i > 0; i-- {
 		if runes[i] != '\n' {
 			continue
 		}
-		if i+1 < len(runes) && runes[i+1] == '\n' {
-			return i, i + 2
+		end := i
+		if runes[i-1] == '\r' {
+			end--
 		}
-		if lineBreak == 0 {
-			lineBreak = i
+		if end == 0 || end > maxChunkRunes {
+			continue
+		}
+
+		blankEnd := i + 1
+		if blankEnd < len(runes) && runes[blankEnd] == '\r' {
+			blankEnd++
+		}
+		if blankEnd < len(runes) && runes[blankEnd] == '\n' {
+			return end, blankEnd + 1
+		}
+		if lineNext == 0 {
+			lineEnd, lineNext = end, i+1
 		}
 	}
-	if lineBreak > 0 {
-		return lineBreak, lineBreak + 1
+	if lineNext > 0 {
+		return lineEnd, lineNext
 	}
 	return maxChunkRunes, maxChunkRunes
 }
