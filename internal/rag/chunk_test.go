@@ -61,3 +61,23 @@ func TestChunkBlocksPrefersPDFParagraphBoundary(t *testing.T) {
 		t.Fatal("expected both paragraphs intact in separate chunks on page 3")
 	}
 }
+
+func TestChunkBlocksUsesLastPDFParagraphBoundary(t *testing.T) {
+	const path = "guide.pdf"
+	first := strings.Repeat("a", 400)
+	second := strings.Repeat("b", 500)
+	third := strings.Repeat("c", 900)
+
+	blocks := []TextBlock{
+		{Text: first + "\n\n" + second + "\n\n" + third, SourcePath: path, Page: 3},
+	}
+	want := []Chunk{
+		{Text: first + "\n\n" + second, SourcePath: path, Page: 3},
+		{Text: third, SourcePath: path, Page: 3},
+	}
+
+	if got := ChunkBlocks(blocks); !slices.Equal(got, want) {
+		t.Fatalf("got %d chunks, want 2 chunks split after the second paragraph", len(got))
+	}
+
+}
