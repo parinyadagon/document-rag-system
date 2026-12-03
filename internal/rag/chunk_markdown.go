@@ -29,10 +29,20 @@ func markdownChunkBoundary(runes []rune) (end, next int) {
 		return len(runes), len(runes)
 	}
 
-	for i := min(maxChunkRunes, len(runes)-2); i > 0; i-- {
-		if runes[i] == '\n' && runes[i+1] == '\n' {
+	lineBreak := 0
+	for i := maxChunkRunes; i > 0; i-- {
+		if runes[i] != '\n' {
+			continue
+		}
+		if i+1 < len(runes) && runes[i+1] == '\n' {
 			return i, i + 2
 		}
+		if lineBreak == 0 {
+			lineBreak = i
+		}
+	}
+	if lineBreak > 0 {
+		return lineBreak, lineBreak + 1
 	}
 	return maxChunkRunes, maxChunkRunes
 }

@@ -35,6 +35,17 @@ func TestChunkBlocksKeepsMarkdownWithinRuneLimit(t *testing.T) {
 	}
 }
 
+func TestChunkBlocksSplitsLongMarkdownParagraphAtLineBoundary(t *testing.T) {
+	first := strings.Repeat("ก", 1000)
+	rest := strings.Repeat("ข", 900) + "\nLast line."
+	block := TextBlock{Text: first + "\n" + rest, SourcePath: "guide.md", LineStart: 10, LineEnd: 12}
+	want := []Chunk{
+		{Text: first, SourcePath: "guide.md", LineStart: 10, LineEnd: 10},
+		{Text: rest, SourcePath: "guide.md", LineStart: 11, LineEnd: 12},
+	}
+	assertMarkdownChunks(t, block, want)
+}
+
 func assertMarkdownChunks(t *testing.T, block TextBlock, want []Chunk) {
 	t.Helper()
 	got := ChunkBlocks([]TextBlock{block})
