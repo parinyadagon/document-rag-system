@@ -32,7 +32,7 @@ func TestChunkBlocksSplitsLongPDFParagraph(t *testing.T) {
 
 	want := []Chunk{
 		{Text: strings.Repeat("ก", 1500), SourcePath: path, Page: 3},
-		{Text: "ก", SourcePath: path, Page: 3},
+		{Text: strings.Repeat("ก", 201), SourcePath: path, Page: 3},
 	}
 
 	got := ChunkBlocks(blocks)
@@ -78,6 +78,32 @@ func TestChunkBlocksUsesLastPDFParagraphBoundary(t *testing.T) {
 
 	if got := ChunkBlocks(blocks); !slices.Equal(got, want) {
 		t.Fatalf("got %d chunks, want 2 chunks split after the second paragraph", len(got))
+	}
+
+}
+
+func TestChunkBlockOverlapLongPDFParagraph(t *testing.T) {
+	const path = "guide.pdf"
+	head := strings.Repeat("ก", 1300)
+	overlap := strings.Repeat("ข", 200)
+	tail := strings.Repeat("ค", 100)
+
+	blocks := []TextBlock{
+		{Text: head + overlap + tail, SourcePath: path, Page: 3},
+	}
+
+	want := []Chunk{
+		{Text: head + overlap, SourcePath: path, Page: 3},
+		{Text: overlap + tail, SourcePath: path, Page: 3},
+	}
+
+	got := ChunkBlocks(blocks)
+	if len(got) != len(want) {
+		t.Fatalf("got %d chunks, want %d", len(got), len(want))
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("second chunk has %d runes. want %d with the expected text and page reference",
+			len([]rune(got[1].Text)), len([]rune(want[1].Text)))
 	}
 
 }

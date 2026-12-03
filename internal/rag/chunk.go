@@ -13,6 +13,7 @@ type Chunk struct {
 }
 
 const maxPDFChunkRunes = 1500
+const pdfChunkOverlapRunes = 200
 
 func ChunkBlocks(blocks []TextBlock) []Chunk {
 	var chunks []Chunk
@@ -38,6 +39,11 @@ func ChunkBlocks(blocks []TextBlock) []Chunk {
 			end, next := pdfChunkBoundary(runes)
 			chunk.Text = string(runes[:end])
 			chunks = append(chunks, chunk)
+
+			if next == end && next < len(runes) {
+				next = max(1, next-pdfChunkOverlapRunes)
+			}
+
 			runes = runes[next:]
 		}
 	}
