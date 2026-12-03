@@ -46,6 +46,18 @@ func TestChunkBlocksSplitsLongMarkdownParagraphAtLineBoundary(t *testing.T) {
 	assertMarkdownChunks(t, block, want)
 }
 
+func TestChunkBlocksOverlapsLongMarkdownLine(t *testing.T) {
+	first := strings.Repeat("ก", 1300)
+	overlap := strings.Repeat("ข", 200)
+	last := strings.Repeat("ค", 100)
+	block := TextBlock{Text: first + overlap + last, SourcePath: "guide.md", LineStart: 1, LineEnd: 1}
+	want := []Chunk{
+		{Text: first + overlap, SourcePath: "guide.md", LineStart: 1, LineEnd: 1},
+		{Text: overlap + last, SourcePath: "guide.md", LineStart: 1, LineEnd: 1},
+	}
+	assertMarkdownChunks(t, block, want)
+}
+
 func assertMarkdownChunks(t *testing.T, block TextBlock, want []Chunk) {
 	t.Helper()
 	got := ChunkBlocks([]TextBlock{block})

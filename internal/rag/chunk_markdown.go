@@ -18,6 +18,9 @@ func appendMarkdownChunks(chunks []Chunk, chunk Chunk) []Chunk {
 			chunk.LineEnd = line + strings.Count(strings.TrimSuffix(text, "\n"), "\n")
 			chunks = append(chunks, chunk)
 		}
+		if next == end && next < len(runes) {
+			next = max(1, next-chunkOverlapRunes)
+		}
 		line += strings.Count(string(runes[:next]), "\n")
 		runes = runes[next:]
 	}
