@@ -80,6 +80,17 @@ func TestChunkBlocksKeepsMarkdownCRLFLineReferences(t *testing.T) {
 	})
 }
 
+func TestChunkBlocksDoesNotCountMarkdownTrailingNewlineAsAnotherLine(t *testing.T) {
+	first := strings.Repeat("ก", 1499)
+	last := "Last paragraph.\n"
+	block := TextBlock{Text: first + "\n\n" + last, SourcePath: "guide.md", LineStart: 1, LineEnd: 3}
+	want := []Chunk{
+		{Text: first, SourcePath: "guide.md", LineStart: 1, LineEnd: 1},
+		{Text: last, SourcePath: "guide.md", LineStart: 3, LineEnd: 3},
+	}
+	assertMarkdownChunks(t, block, want)
+}
+
 func assertMarkdownChunks(t *testing.T, block TextBlock, want []Chunk) {
 	t.Helper()
 	got := ChunkBlocks([]TextBlock{block})
