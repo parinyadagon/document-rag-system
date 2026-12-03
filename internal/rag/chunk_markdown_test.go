@@ -18,6 +18,23 @@ func TestChunkBlocksSplitsMarkdownAtParagraphBoundary(t *testing.T) {
 	assertMarkdownChunks(t, block, want)
 }
 
+func TestChunkBlocksKeepsMarkdownWithinRuneLimit(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+	}{
+		{name: "short", text: "# Setup\nRead the guide."},
+		{name: "exactly 1500 runes", text: strings.Repeat("ก", 750) + "\n" + strings.Repeat("ข", 749)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			block := TextBlock{Text: tt.text, SourcePath: "guide.md", LineStart: 1, LineEnd: 2}
+			want := []Chunk{{Text: tt.text, SourcePath: "guide.md", LineStart: 1, LineEnd: 2}}
+			assertMarkdownChunks(t, block, want)
+		})
+	}
+}
+
 func assertMarkdownChunks(t *testing.T, block TextBlock, want []Chunk) {
 	t.Helper()
 	got := ChunkBlocks([]TextBlock{block})
