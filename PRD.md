@@ -1,7 +1,7 @@
 # PRD: Document RAG System
 
 - วันที่: 26 พฤศจิกายน 2026
-- อัปเดตล่าสุด: 1 ธันวาคม 2026
+- อัปเดตล่าสุด: 7 ธันวาคม 2026
 - เวอร์ชัน: 1.2
 - สถานะ: ขอบเขต v1 ที่ตกลงร่วมกัน พร้อมแนวทางทางเทคนิคสำหรับเริ่ม implement
 
@@ -17,10 +17,10 @@ Go ควบคุมการนำเข้าและการค้นห�
 
 ### 1.1 สถานะ implementation
 
-สถานะ ณ 1 ธันวาคม 2026
+สถานะ ณ 7 ธันวาคม 2026
 
-- `ingest` สร้าง embedding จากข้อความในโค้ดและบันทึก point ตัวอย่างลง Qdrant ใน collection `rag_demo`
-- `ask` ใช้ `EmbedQuery` และค้นด้วย `SearchChunks` โดยกรอง `demo-v1` จากนั้นส่งหลักฐานให้ ADK agent ในหน่วยความจำสำหรับคำถามนั้น
+- `ingest` สร้าง embedding จากข้อความในโค้ดด้วย Gemini Embedding 2 และบันทึก point ตัวอย่างลง Qdrant ใน collection `rag_demo_v2`
+- `ask` ใช้ `EmbedQuery` และค้นด้วย `SearchChunks` โดยกรอง `demo-v2` จากนั้นส่งหลักฐานให้ ADK agent ในหน่วยความจำสำหรับคำถามนั้น
 - เดโมที่ทดสอบกับ Qdrant และ Gemini ตอบว่าค่า timeout เริ่มต้นคือ 30 วินาที พร้อมอ้างอิง `setup.pdf` หน้า 3 จาก metadata ตัวอย่าง เมื่อถามเรื่องนโยบายสำรองข้อมูล เดโมแสดง `not found data in document` ส่วนข้อความภาษาไทยยังเป็นข้อกำหนดของ v1
 - ตัวอ่าน Markdown คืนข้อความพร้อมช่วงบรรทัด ส่วนตัวอ่าน PDF ใช้ `ledongthuc/pdf` อ่านจาก bytes ชุดเดียวและเก็บเลขหน้าจริงพร้อมหน้าว่าง PDF ที่ดึงข้อความไม่ได้ทั้งไฟล์จะคืน error
 - `ingest --inspect` แสดงข้อความจาก PDF ในเครื่องพร้อมเลขหน้าที่ดึงข้อความไม่ได้ โหมดนี้ใช้งานได้โดยไม่ต้องมี `.env` หรือ credentials
@@ -175,7 +175,7 @@ rag --env-file ./.env ask "ตั้งค่า timeout อย่างไร?"
 ### FR-05: การค้นหา
 
 - Go สร้าง embedding ของคำถามและค้น Qdrant ก่อนเรียก ADK agent
-- ใช้ `RETRIEVAL_DOCUMENT` สำหรับข้อความเอกสาร และ `RETRIEVAL_QUERY` สำหรับคำถาม โดยทั้งสองฝั่งใช้ embedding model และ dimensions ชุดเดียวกัน
+- ใช้รูปแบบข้อความของ Gemini Embedding 2 สำหรับเอกสารและคำถาม โดยทั้งสองฝั่งใช้โมเดลและ dimensions ชุดเดียวกัน
 - การค้นหาต้องพิจารณาเฉพาะ revision ที่ใช้งานอยู่
 - หากรายการ active revisions ว่าง ต้องคืนผลว่างโดยไม่ยิง query แบบไม่มี filter
 - ใช้ top-k จาก config โดยเสนอค่าเริ่มต้น 6 และขอ payload กลับมาพร้อมผลค้นหา
@@ -258,10 +258,10 @@ flowchart LR
 |---|---|
 | CLI framework | Cobra |
 | Config loader | `godotenv.Load` แล้วอ่าน environment variables |
-| Embedding model | `gemini-embedding-001` สำหรับข้อความ |
+| Embedding model | `gemini-embedding-2` สำหรับข้อความ |
 | Embedding dimensions | 3072 |
-| Document task type | `RETRIEVAL_DOCUMENT` |
-| Query task type | `RETRIEVAL_QUERY` |
+| รูปแบบข้อความเอกสาร | `title: none \| text: {content}` เมื่อไม่มีชื่อเรื่อง |
+| รูปแบบข้อความคำถาม | `task: question answering \| query: {content}` |
 | Generation model | `gemini-3.8-flash` เป็นตัวเลือกเริ่มต้น โดยตั้งผ่าน config และตรวจสิทธิ์ใช้งานก่อน implement |
 | Qdrant distance | Cosine |
 | จำนวนผลค้นหา | Top 6 chunks |
@@ -270,9 +270,7 @@ flowchart LR
 | Manifest | `.rag/manifest.json` |
 | ADK session | In-memory session ใหม่ต่อ `ask` |
 
-เอกสาร Gemini ที่ตรวจเมื่อ 26 พฤศจิกายน 2026 ระบุว่า `gemini-embedding-001` ยังรองรับงานข้อความ มี input limit 2,048 tokens และใช้ task type ข้างต้นได้ ส่วนชื่อ generation model ต้องเป็นค่าที่เปลี่ยนได้ผ่าน config
-
-จำนวน Unicode characters ไม่ใช่จำนวน tokens ตัวแบ่งข้อความต้องตรวจขนาด input จริงและแบ่งย่อยเพิ่มเมื่อจำเป็น โดยนับชื่อเอกสารหรือข้อความประกอบที่ส่งให้ embedding model ด้วย
+Gemini Embedding 2 รองรับข้อความสูงสุด 8,192 tokens ต่อ input รุ่นแรกของระบบแบ่งตามย่อหน้าและจำกัดขนาดที่ 1,500 rune ก่อนส่ง embedding ชื่อ generation model ตั้งผ่าน config ได้ [สเปก Gemini Embedding 2](https://aistudio.google.com/docs/models/gemini-embedding-2)
 
 เริ่มแบ่งตามย่อหน้าและขอบเขตประโยค แล้วแบ่งย่อยเมื่อเกินขนาด สำหรับ PDF ให้ chunks อยู่ภายในหน้าเดียวกันและใช้ overlap ภายในหน้านั้นก่อน
 
@@ -316,11 +314,11 @@ SearchChunks(ctx, client, cfg, queryVector, activeRevisions)
   "text": "ค่า timeout เริ่มต้นของระบบคือ 30 วินาที",
   "source_path": "setup.pdf",
   "page": 3,
-  "revision": "demo-v1"
+  "revision": "demo-v2"
 }
 ```
 
-`demo-v1` เป็นค่าทดสอบ ไม่ใช่ revision เริ่มต้นของระบบจริง ก่อนทดสอบค้นหาต้องสร้าง collection แบบ unnamed dense vector และบันทึก points จาก document embeddings ให้เรียบร้อย ส่วน v1 ใช้ active revisions จาก manifest ตามส่วน 7.4
+`demo-v2` เป็น revision ของข้อมูลตัวอย่างใน `rag_demo_v2` ก่อนทดสอบค้นหาให้รัน `ingest` เพื่อสร้าง collection แบบ unnamed dense vector และบันทึก point ของเอกสารตัวอย่าง ส่วน v1 ใช้ active revisions จาก manifest ตามส่วน 7.4
 
 ### 7.4 ข้อมูลใน manifest
 

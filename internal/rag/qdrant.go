@@ -8,6 +8,11 @@ import (
 	"github.com/qdrant/go-client/qdrant"
 )
 
+const (
+	DemoCollection = "rag_demo_v2"
+	DemoRevision   = "demo-v2"
+)
+
 func NewQdrantClient(cfg *config.Config) (*qdrant.Client, error) {
 	client, err := qdrant.NewClient(&qdrant.Config{
 		Host: cfg.QdrantHost,
@@ -26,16 +31,14 @@ func SeedDemoPoint(
 	text string,
 	vector []float32,
 ) error {
-	const collection = "rag_demo"
-
-	exists, err := client.CollectionExists(ctx, collection)
+	exists, err := client.CollectionExists(ctx, DemoCollection)
 	if err != nil {
 		return fmt.Errorf("check demo collection: %w", err)
 	}
 
 	if !exists {
 		err := client.CreateCollection(ctx, &qdrant.CreateCollection{
-			CollectionName: collection,
+			CollectionName: DemoCollection,
 			VectorsConfig: qdrant.NewVectorsConfig(&qdrant.VectorParams{
 				Size:     uint64(len(vector)),
 				Distance: qdrant.Distance_Cosine,
@@ -47,7 +50,7 @@ func SeedDemoPoint(
 	}
 
 	_, err = client.Upsert(ctx, &qdrant.UpsertPoints{
-		CollectionName: collection,
+		CollectionName: DemoCollection,
 		Wait:           qdrant.PtrOf(true),
 		Points: []*qdrant.PointStruct{{
 			Id:      qdrant.NewIDNum(1),
@@ -56,7 +59,7 @@ func SeedDemoPoint(
 				"text":        text,
 				"source_path": "setup.pdf",
 				"page":        3,
-				"revision":    "demo-v1",
+				"revision":    DemoRevision,
 				"chunk_index": 0,
 			}),
 		}},

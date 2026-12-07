@@ -48,9 +48,9 @@ func Load(envFile string) (Config, error) {
 		return Config{}, fmt.Errorf("GEMINI_API_KEY is required")
 	}
 
-	cfg.EmbeddingModel = os.Getenv("GEMINI_EMBEDDING_MODEL")
-	if strings.TrimSpace(cfg.EmbeddingModel) == "" {
-		return Config{}, fmt.Errorf("GEMINI_EMBEDDING_MODEL is required")
+	cfg.EmbeddingModel = strings.TrimPrefix(strings.TrimSpace(os.Getenv("GEMINI_EMBEDDING_MODEL")), "models/")
+	if cfg.EmbeddingModel != "gemini-embedding-2" {
+		return Config{}, fmt.Errorf("GEMINI_EMBEDDING_MODEL must be gemini-embedding-2, got %q", cfg.EmbeddingModel)
 	}
 
 	dimensions, err := strconv.Atoi(

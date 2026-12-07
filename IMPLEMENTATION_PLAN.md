@@ -1,7 +1,7 @@
 # แผน implement Document RAG System v1
 
 - วันที่: 26 พฤศจิกายน 2026
-- อัปเดตล่าสุด: 1 ธันวาคม 2026
+- อัปเดตล่าสุด: 7 ธันวาคม 2026
 - อ้างอิง: [PRD](PRD.md)
 - สถานะ: แผนงานสำหรับผู้ใช้ implement เอง เกณฑ์จบแต่ละระยะต้องยืนยันด้วยผลทดสอบจริง
 
@@ -26,14 +26,14 @@
 
 ### 1.1 ความคืบหน้าจาก repository
 
-สถานะ ณ 1 ธันวาคม 2026
+สถานะ ณ 7 ธันวาคม 2026
 
 | ส่วน | มีแล้ว | ยังต้องทำ |
 |---|---|---|
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
 | ตัวอ่านเอกสาร | อ่าน Markdown พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown |
-| `ingest` | สร้าง document embedding แล้ว upsert point ตัวอย่างใน `rag_demo` | เชื่อมตัวอ่านไฟล์จริง, chunking, manifest และซิงก์โฟลเดอร์ |
-| `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v1` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
+| `ingest` | สร้าง document embedding ด้วย Gemini Embedding 2 แล้ว upsert point ตัวอย่างใน `rag_demo_v2` | เชื่อมตัวอ่านไฟล์จริง, chunking, manifest และซิงก์โฟลเดอร์ |
+| `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v2` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
 - ทดสอบ `ask` กับ Qdrant และ Gemini จริงแล้วทั้งคำถามที่มีคำตอบพร้อมอ้างอิงและคำถามที่หลักฐานไม่พอ ดู [ผลเดโม](#smoke-tests)
@@ -97,7 +97,7 @@
 | CLI | `github.com/spf13/cobra` | ใช้ subcommands, argument validation, persistent flags และ help ตามเครื่องมือที่ผู้ใช้เลือก |
 | Config | Package `internal/config` ใช้ `.env` ผ่าน `github.com/joho/godotenv` แล้วอ่านด้วย `os.Getenv` | ใช้ loader แบบง่ายตามที่ผู้ใช้เลือก แปลงชนิดและตรวจค่าที่ต้องใช้ |
 | API key | `GEMINI_API_KEY` จาก environment และส่งให้ SDK อย่างชัดเจน | ใช้ credential เดียวกันได้ทั้ง embedding client และ ADK |
-| Embedding | Official SDK `google.golang.org/genai` | เรียก API และกำหนด task type โดยตรง |
+| Embedding | Official SDK `google.golang.org/genai` | เรียก Gemini Embedding 2 และใส่คำกำกับงานในข้อความ |
 | Answer agent | ADK Go `google.golang.org/adk/v2` | ใช้ ADK ตามขอบเขตที่ตกลง และกำหนด output schema ได้ |
 | Vector database | Official Qdrant Go client | ใช้ payload filter และ point operations โดยตรง |
 | PDF | อ่านด้วย `github.com/ledongthuc/pdf` | อ่านทีละหน้าใน Go และเก็บเลขหน้าต้นฉบับ |
@@ -135,16 +135,15 @@ Go ระบุว่า `os.Rename` ไม่รับประกัน atomic
 - [x] สร้าง NewQdrantClient จาก config, เรียก HealthCheck ใน CLI และเพิ่ม integration test
 - [ ] ยืนยัน TestQdrantConnection กับ service จริง รวมกรณีติดต่อไม่ได้
 - [x] ตรวจว่า `ingest --inspect` อ่าน PDF ได้ด้วยไลบรารี Go
-- [x] สร้าง NewGeminiClient และ EmbedDocument ด้วย RETRIEVAL_DOCUMENT พร้อม integration test ข้อความไทย/อังกฤษ
-- [ ] ยืนยัน TestGeminiEmbedding กับ Gemini จริงและบันทึกผล
-- [x] เพิ่ม `EmbedQuery` ด้วย `RETRIEVAL_QUERY` ให้ `ask` และทดสอบคำถามสั้น ๆ กับ Gemini
-- [ ] ทดสอบการนับ tokens ของ embedding model ที่เลือก ก่อนกำหนด input budget สำหรับเอกสารจริง
+- [x] สร้าง `NewGeminiClient` และ `EmbedDocument` สำหรับ Gemini Embedding 2 พร้อม integration test ข้อความไทยและอังกฤษ
+- [x] ยืนยัน `TestGeminiEmbedding` กับ Gemini จริงเมื่อ 7 ธันวาคม 2026 ได้ embedding ขนาด 3,072 มิติทั้งเอกสารและคำถาม
+- [x] เพิ่ม `EmbedQuery` สำหรับ `ask` โดยใส่คำกำกับ `task: question answering` ในข้อความ
 - [x] ทดสอบ ADK เรียก generation model ที่ตั้งไว้และอ่าน JSON ตาม schema จากหลักฐานตัวอย่าง
 - [x] บันทึก Go version, dependency versions และ Qdrant image tag ที่พบใน repository ตามตารางส่วน 1.1
 - [ ] ตรวจเวอร์ชันของ Qdrant service ที่เรียกจริง
 - [x] เพิ่ม `.env.example` และ `.gitignore` สำหรับไฟล์ env ที่ใช้งานจริง, state และ build output โดยเก็บ `.env.example` ใน repository ได้
 
-ใช้ค่าโมเดลเริ่มต้นใน PRD ก่อน หากบัญชีเรียกโมเดลไม่ได้ ให้เลือกโมเดลที่รองรับและบันทึกค่าก่อนสร้างดัชนีจริง การเปลี่ยน embedding model ภายหลังต้อง rebuild
+ใช้ `gemini-embedding-2` สำหรับ embedding เอกสารและคำถาม การเปลี่ยน embedding model ภายหลังต้องสร้างดัชนีใหม่
 
 ตัวอย่างรูปแบบคำสั่ง v1 เมื่อใช้ `.env` ค่าเริ่มต้นหรือระบุไฟล์ env เอง
 
@@ -163,7 +162,7 @@ RAG_DOCS_ROOT=./docs
 QDRANT_HOST=127.0.0.1
 QDRANT_GRPC_PORT=6334
 QDRANT_COLLECTION=rag_docs
-GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+GEMINI_EMBEDDING_MODEL=gemini-embedding-2
 GEMINI_EMBEDDING_DIMENSIONS=3072
 ```
 
@@ -177,11 +176,11 @@ GEMINI_EMBEDDING_DIMENSIONS=3072
 
 หากไม่ระบุ `--env-file` จะโหลด `.env` ใน working directory ปัจจุบัน Loader ปัจจุบันยังเก็บ docs root เป็นข้อความตาม env การ resolve paths เทียบกับไฟล์ env และการตรวจว่า positional path อยู่ใน docs root ยังต้องทำเพิ่ม
 
-Loader ตรวจว่า API key และชื่อ embedding model มีค่า, gRPC port เป็นจำนวนเต็มช่วง 1–65535 และ embedding dimensions เป็นจำนวนเต็มช่วง 128–3072 ส่วน `ingest` และ `ask` ตรวจว่า `RAG_DOCS_ROOT` มีค่าก่อนเรียกบริการ
+Loader ตรวจว่า API key มีค่า, embedding model เป็น `gemini-embedding-2`, gRPC port เป็นจำนวนเต็มช่วง 1–65535 และ embedding dimensions เป็นจำนวนเต็มช่วง 128–3072 ส่วน `ingest` และ `ask` ตรวจว่า `RAG_DOCS_ROOT` มีค่าก่อนเรียกบริการ
 
 ### Smoke tests
 
-หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash คำสั่ง `ingest` ต้องรับ path แต่เดโมใช้ข้อความที่กำหนดในโค้ดและ upsert point `1` ลง `rag_demo`
+หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash คำสั่ง `ingest` ต้องรับ path และเดโมใช้ข้อความที่กำหนดในโค้ดเพื่อ upsert point `1` ลง `rag_demo_v2` ให้รัน `ingest` ก่อน `ask` เพื่อสร้าง point สำหรับโมเดลรุ่นนี้
 
 ```bash
 go run ./cmd/rag ingest ./docs
@@ -213,7 +212,7 @@ go test -tags=integration -run '^TestQdrantConnection$' -count=1 -v ./internal/r
 go test -tags=integration -run '^TestGeminiEmbedding$' -count=1 -v ./internal/rag
 ```
 
-ทั้งสอง tests ใช้ build tag `integration` และโหลด `../../.env` จาก directory ของ package `TestQdrantConnection` เรียก gRPC HealthCheck ส่วน `TestGeminiEmbedding` สร้าง document embeddings จากข้อความไทยและอังกฤษ
+ทั้งสอง tests ใช้ build tag `integration` และโหลด `../../.env` จาก directory ของ package `TestQdrantConnection` เรียก gRPC HealthCheck ส่วน `TestGeminiEmbedding` สร้าง embeddings จากเอกสารไทย เอกสารอังกฤษ และคำถามภาษาไทย
 
 ### เหตุผลและเกณฑ์จบ
 
@@ -275,13 +274,11 @@ go run ./cmd/rag ingest --inspect internal/rag/testdata/blank-middle-page.pdf
 - [ ] ใช้ rune boundaries เมื่อจำเป็นต้องตัดข้อความ ไม่ตัดตาม byte หรือจำนวนคำที่คั่นด้วยช่องว่าง
 - [ ] ใช้ overlap ประมาณ 200 characters และบังคับให้ตำแหน่งเริ่ม chunk ถัดไปเดินหน้าเสมอ
 - [ ] จำกัด PDF chunks ให้อยู่หน้าเดียวกัน ส่วน Markdown เก็บตำแหน่งช่วงต้นฉบับก่อนปรับช่องว่าง
-- [ ] เรียกการนับ tokens สำหรับ input ที่จะส่งจริง ตั้ง budget เริ่มต้นเผื่อไว้ เช่น 1,800 tokens แล้วแบ่งย่อยเพิ่มเมื่อเกิน
-- [ ] ตรวจ token counting ของ embedding model ใน M0 ก่อนใช้งาน อย่าถือว่าจำนวน characters หรือ tokenizer ของ generation model เป็นค่าที่ตรงกัน
-- [ ] รวมเวอร์ชันตัวอ่าน กติกา chunk, task type, embedding model และ dimensions ไว้ใน `index_signature`
+- [ ] รวมเวอร์ชันตัวอ่าน กติกา chunk รูปแบบข้อความสำหรับ embedding ชื่อโมเดล และ dimensions ไว้ใน `index_signature`
 - [ ] กำหนด revision จาก path, content hash และ index signature ด้วยรูปแบบข้อมูลที่แน่นอน เช่น JSON ของ struct ก่อน hash
 - [ ] กำหนด deterministic point ID จาก revision และ chunk index
 
-ค่า budget 1,800 เป็นค่าที่เสนอให้เริ่มทดลอง ไม่ใช่ข้อจำกัดของ API เอกสาร Gemini ระบุ input limit ของ `gemini-embedding-001` ที่ 2,048 tokens และแยก task type สำหรับเอกสารกับคำถาม ([Gemini embeddings](https://aistudio.google.com/docs/embeddings))
+ส่ง chunk ที่แบ่งตามย่อหน้าและจำกัดที่ 1,500 rune เข้า Gemini Embedding 2 โดยตรง โมเดลรองรับข้อความสูงสุด 8,192 tokens ต่อ input ([Gemini Embedding 2](https://aistudio.google.com/docs/models/gemini-embedding-2))
 
 ### เหตุผลและเกณฑ์จบ
 
@@ -300,8 +297,8 @@ go run ./cmd/rag ingest --inspect internal/rag/testdata/blank-middle-page.pdf
 - [ ] ตรวจ root และ index signature ก่อนเขียนหรือล้างข้อมูล
 - [ ] ล้าง revision ที่ไม่ active ขณะถือ lock ก่อนเริ่ม staging ของการรันครั้งใหม่
 - [ ] ถ้า path, content hash และ index signature ตรงกับเดิม ให้ข้ามไฟล์โดยไม่เรียก embedding
-- [ ] สร้าง document embeddings ของทุก chunk โดยใช้ `RETRIEVAL_DOCUMENT` และตรวจจำนวน vectors กับ dimensions
-- [ ] เริ่มส่ง embeddings เป็นชุดเล็กตาม request limits ที่ตรวจใน M0 และทำงานทีละชุด
+- [ ] สร้าง document embeddings ของทุก chunk ผ่าน `EmbedDocument` และตรวจจำนวน vectors กับ dimensions
+- [ ] เริ่มเรียก embedding ทีละ chunk เพื่อให้แต่ละ point ได้หนึ่ง vector
 - [ ] Upsert points พร้อม revision และ source metadata แล้วรอให้ operation เสร็จก่อนเผยแพร่ revision
 - [ ] บันทึก manifest ใหม่แบบ atomic หลัง points ของไฟล์ครบเท่านั้น
 - [ ] ลบ revision เก่าหลัง manifest เปลี่ยนสำเร็จ และรายงานหากล้างข้อมูลไม่สำเร็จ
@@ -328,7 +325,7 @@ Qdrant และไฟล์ JSON ไม่ได้อยู่ใน transacti
 ### งานและวิธีทำ
 
 - [x] เพิ่ม `SearchResult` และ `SearchChunks` ใน `internal/rag/retrieve.go` ให้คืนผลโดยตรง
-- [x] ใช้ `EmbedQuery` ด้วย `RETRIEVAL_QUERY` และ model/dimensions ชุดเดียวกับ `EmbedDocument`
+- [x] ใช้ `EmbedQuery` ด้วยรูปแบบคำถามของ Gemini Embedding 2 และใช้โมเดลกับ dimensions ชุดเดียวกับ `EmbedDocument`
 - [ ] เพิ่ม TopK int และโหลด RAG_TOP_K เป็นจำนวนบวก โดยเสนอค่าเริ่มต้นใน .env.example เป็น 6
 - [x] สร้าง collection ตัวอย่างแบบ unnamed dense vector ขนาดเดียวกับ embedding และ Cosine distance แล้ว upsert point ก่อนเรียก Query
 - [x] ปฏิเสธคำถามว่าง
@@ -348,7 +345,7 @@ Qdrant และไฟล์ JSON ไม่ได้อยู่ใน transacti
 
 ภายในใช้ `client.Query` พร้อม `CollectionName`, `NewQuery(queryVector...)`, `Limit`, `WithPayload` และ `NewMatchKeywords("revision", activeRevisions...)` แปลง payload เป็น SearchResult โดยต้องมี `text`, `source_path` และหน้า PDF หรือช่วงบรรทัดที่ถูกต้อง
 
-เดโมปัจจุบันเรียก `SearchChunks(ctx, client, "rag_demo", "demo-v1", queryVector)` โดยใช้ `NewMatch("revision", revision)` และจำกัดผลไว้ที่ 6 รายการ Payload ที่ใช้ประกอบด้วย `text`, `source_path`, `page`, `chunk_index` และ `revision` ฟังก์ชันตรวจว่ามีข้อความ ชื่อไฟล์ และเลขหน้า PDF ที่ถูกต้องก่อนคืนผลให้ ADK ขั้นถัดไปใช้ active revisions จาก manifest และเพิ่มแหล่งอ้างอิงแบบช่วงบรรทัด
+เดโมปัจจุบันเรียก `SearchChunks(ctx, client, "rag_demo_v2", "demo-v2", queryVector)` โดยใช้ `NewMatch("revision", revision)` และจำกัดผลไว้ที่ 6 รายการ Payload ที่ใช้ประกอบด้วย `text`, `source_path`, `page`, `chunk_index` และ `revision` ฟังก์ชันตรวจว่ามีข้อความ ชื่อไฟล์ และเลขหน้า PDF ที่ถูกต้องก่อนคืนผลให้ ADK ขั้นถัดไปใช้ active revisions จาก manifest และเพิ่มแหล่งอ้างอิงแบบช่วงบรรทัด
 
 Query ที่สำเร็จยืนยันการติดต่อ Qdrant ได้ จึงไม่จำเป็นต้องคง HealthCheck แยกไว้ใน flow ค้นหาจริง หลังเริ่มใช้ Query แล้ว
 
@@ -358,7 +355,7 @@ Query ที่สำเร็จยืนยันการติดต่อ Q
 
 เมื่อหลักฐานค้นมาผิด การปรับ prompt ของ agent ไม่ได้ทำให้เอกสารที่หายไปกลับมา จบ M4 เมื่อชุดคำถามที่มีคำตอบพบข้อความที่รองรับจริงในผล top 6 และการอัปเดต/ลบ revision ไม่ทำให้เห็นข้อมูลเก่า
 
-หากค้นไม่ผ่าน ให้ตรวจตามลำดับ extraction, chunk, task type และจำนวนผลค้นหา เปลี่ยนทีละค่าแล้วรันชุดคำถามเดิม
+หากค้นไม่ผ่าน ให้ตรวจตามลำดับ extraction, chunk, รูปแบบข้อความที่ส่งเข้า embedding และจำนวนผลค้นหา เปลี่ยนทีละค่าแล้วรันชุดคำถามเดิม
 
 เชื่อมกับ PRD: FR-05 และ AC-01 ถึง AC-04 การประเมินคำตอบสุดท้ายอยู่ใน M5 และ M7
 

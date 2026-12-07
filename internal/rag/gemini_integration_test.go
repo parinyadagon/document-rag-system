@@ -44,4 +44,10 @@ func TestGeminiEmbedding(t *testing.T) {
 			len(vector),
 		)
 	}
+
+	vector, err := EmbedQuery(ctx, client, &cfg, "ค่า timeout เริ่มต้นของระบบเท่าไร?")
+	if err != nil {
+		t.Fatalf("embed query: %v", err)
+	}
+	t.Logf("query: dimensions=%d", len(vector))
 }

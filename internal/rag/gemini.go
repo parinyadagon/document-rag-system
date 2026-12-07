@@ -30,7 +30,7 @@ func EmbedDocument(
 	cfg *config.Config,
 	text string,
 ) ([]float32, error) {
-	return embedText(ctx, client, cfg, text, "RETRIEVAL_DOCUMENT")
+	return embedText(ctx, client, cfg, text, "title: none | text: ")
 }
 
 func EmbedQuery(
@@ -39,7 +39,7 @@ func EmbedQuery(
 	cfg *config.Config,
 	question string,
 ) ([]float32, error) {
-	return embedText(ctx, client, cfg, question, "RETRIEVAL_QUERY")
+	return embedText(ctx, client, cfg, question, "task: question answering | query: ")
 }
 
 func embedText(
@@ -47,7 +47,7 @@ func embedText(
 	client *genai.Client,
 	cfg *config.Config,
 	text string,
-	taskType string,
+	prefix string,
 ) ([]float32, error) {
 	if strings.TrimSpace(text) == "" {
 		return nil, fmt.Errorf("embedding text must not be empty")
@@ -59,21 +59,20 @@ func embedText(
 		ctx,
 		cfg.EmbeddingModel,
 		[]*genai.Content{
-			genai.NewContentFromText(text, genai.RoleUser),
+			genai.NewContentFromText(prefix+text, genai.RoleUser),
 		},
 		&genai.EmbedContentConfig{
-			TaskType:             taskType,
 			OutputDimensionality: &dimensions,
 		},
 	)
 	if err != nil {
-		return nil, fmt.Errorf("create document embedding: %w", err)
+		return nil, fmt.Errorf("create embedding: %w", err)
 	}
 
 	if result == nil ||
 		len(result.Embeddings) != 1 ||
 		result.Embeddings[0] == nil {
-		return nil, fmt.Errorf("expected on embedding in response")
+		return nil, fmt.Errorf("expected one embedding in response")
 	}
 
 	vector := result.Embeddings[0].Values

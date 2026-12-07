@@ -100,8 +100,8 @@ func newAskCommand(cfg *config.Config) *cobra.Command {
 			results, err := rag.SearchChunks(
 				searchCtx,
 				client,
-				"rag_demo",
-				"demo-v1",
+				rag.DemoCollection,
+				rag.DemoRevision,
 				vector,
 			)
 			if err != nil {

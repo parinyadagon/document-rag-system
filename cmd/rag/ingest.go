@@ -107,7 +107,7 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 				return err
 			}
 
-			fmt.Fprintln(cmd.OutOrStdout(), "Save demo point 1 to rag_demo")
+			fmt.Fprintf(cmd.OutOrStdout(), "Save demo point 1 to %s\n", rag.DemoCollection)
 			return nil
 		},
 	}
