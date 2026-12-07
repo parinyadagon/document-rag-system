@@ -23,26 +23,31 @@ type TextBlock struct {
 }
 
 func ReadTextFile(path string) (TextBlock, error) {
+	block, _, err := readMarkdownFile(path, os.ReadFile)
+	return block, err
+}
+
+func readMarkdownFile(path string, readFile func(string) ([]byte, error)) (TextBlock, []byte, error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".md", ".markdown":
 	default:
-		return TextBlock{}, fmt.Errorf("unsupported text file: %q", path)
+		return TextBlock{}, nil, fmt.Errorf("unsupported text file: %q", path)
 	}
 
-	data, err := os.ReadFile(path)
+	data, err := readFile(path)
 	if err != nil {
-		return TextBlock{}, fmt.Errorf("read text file: %w", err)
+		return TextBlock{}, nil, fmt.Errorf("read text file: %w", err)
 	}
 	if !utf8.Valid(data) {
-		return TextBlock{}, fmt.Errorf("file %q is not valid UTF-8", path)
+		return TextBlock{}, nil, fmt.Errorf("file %q is not valid UTF-8", path)
 	}
 
 	text := string(data)
 	if strings.TrimSpace(text) == "" {
-		return TextBlock{}, fmt.Errorf("file %q contains no text", path)
+		return TextBlock{}, nil, fmt.Errorf("file %q contains no text", path)
 	}
 
-	// A final newline ends the Last line without creating another line.
+	// A final newline ends the last line without creating another line.
 	lineEnd := strings.Count(strings.TrimSuffix(text, "\n"), "\n") + 1
 
 	return TextBlock{
@@ -50,7 +55,7 @@ func ReadTextFile(path string) (TextBlock, error) {
 		SourcePath: path,
 		LineStart:  1,
 		LineEnd:    lineEnd,
-	}, nil
+	}, data, nil
 }
 
 func ReadPDF(ctx context.Context, path string) ([]TextBlock, error) {
