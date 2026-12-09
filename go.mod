@@ -3,6 +3,7 @@ module github.com/parinyadagon/document-rag-system
 go 1.27.1
 
 require (
+	github.com/gofrs/flock v0.13.2
 	github.com/joho/godotenv v1.5.1
 	github.com/ledongthuc/pdf v0.0.0-20261125152515-e8918f005efa
 	github.com/natefinch/atomic v1.0.1

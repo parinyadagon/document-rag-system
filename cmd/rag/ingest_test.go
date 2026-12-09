@@ -10,10 +10,12 @@ import (
 	"testing"
 
 	"github.com/parinyadagon/document-rag-system/internal/config"
+	"github.com/parinyadagon/document-rag-system/internal/rag"
 )
 
 func TestIngestReportsMissingMarkdownFile(t *testing.T) {
 	root := t.TempDir()
+	t.Setenv("RAG_STATE_DIR", filepath.Join(root, "state"))
 	file := filepath.Join(root, "missing.md")
 	cmd := newIngestCommand(&config.Config{
 		DocsRoot:         root,
@@ -26,6 +28,38 @@ func TestIngestReportsMissingMarkdownFile(t *testing.T) {
 	cmd.SetArgs([]string{file})
 	if err := cmd.Execute(); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("ingest missing Markdown file: got %v, want file-not-found error", err)
+	}
+}
+
+func TestIngestRejectsManifestForDifferentIndex(t *testing.T) {
+	root := t.TempDir()
+	stateDir := filepath.Join(root, "state")
+	t.Setenv("RAG_STATE_DIR", stateDir)
+	file := filepath.Join(root, "guide.md")
+	if err := os.WriteFile(file, []byte("# Setup guide"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{
+		DocsRoot:            root,
+		QdrantCollection:    "rag_markdown_trial",
+		EmbeddingModel:      "gemini-embedding-2",
+		EmbeddingDimensions: 3072,
+	}
+	if err := rag.SaveManifest(filepath.Join(stateDir, "manifest.json"), rag.Manifest{
+		DocsRoot:       root,
+		Collection:     cfg.QdrantCollection,
+		IndexSignature: "different-index",
+		Files:          map[string]rag.ManifestEntry{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := newIngestCommand(&cfg)
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{file})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "does not match docs root, collection, or index settings") {
+		t.Fatalf("ingest with mismatched index signature: got %v", err)
 	}
 }
 

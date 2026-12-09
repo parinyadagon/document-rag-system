@@ -2,15 +2,19 @@ package rag
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/gofrs/flock"
 	"github.com/parinyadagon/document-rag-system/internal/config"
 	"github.com/qdrant/go-client/qdrant"
 )
 
-func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename string) (int, error) {
+func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manifestPath string) (int, error) {
 	if strings.TrimSpace(cfg.DocsRoot) == "" || strings.TrimSpace(cfg.QdrantCollection) == "" {
 		return 0, fmt.Errorf("RAG_DOCS_ROOT and QDRANT_COLLECTION are required")
 	}
@@ -31,11 +35,85 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename string
 	if err != nil {
 		return 0, err
 	}
+
+	if err := os.MkdirAll(filepath.Dir(manifestPath), 0700); err != nil {
+		return 0, fmt.Errorf("create state directory: %w", err)
+	}
+	lock := flock.New(manifestPath + ".lock")
+	locked, err := lock.TryLock()
+	if err != nil {
+		return 0, fmt.Errorf("lock manifest %q: %w", manifestPath, err)
+	}
+	if !locked {
+		return 0, fmt.Errorf("another process is using manifest %q", manifestPath)
+	}
+	defer lock.Close()
+
 	doc, err := PrepareMarkdownFile(root, relativePath, signature)
 	if err != nil {
 		return 0, err
 	}
+	manifest, err := LoadManifest(manifestPath)
+	missing := errors.Is(err, os.ErrNotExist)
+	if missing {
+		manifest = Manifest{
+			DocsRoot:       root,
+			Collection:     cfg.QdrantCollection,
+			IndexSignature: signature,
+			Files:          make(map[string]ManifestEntry),
+		}
+	} else if err != nil {
+		return 0, err
+	}
+	if manifest.DocsRoot != root || manifest.Collection != cfg.QdrantCollection ||
+		manifest.IndexSignature != signature {
+		return 0, fmt.Errorf("manifest %q does not match docs root, collection, or index settings: use a matching index or rebuild", manifestPath)
+	}
 
+	client, err := NewQdrantClient(cfg)
+	if err != nil {
+		return 0, err
+	}
+	defer client.Close()
+	if err := ensureMarkdownCollection(ctx, client, cfg, len(manifest.Files) == 0); err != nil {
+		return 0, err
+	}
+	if missing {
+		count, err := client.Count(ctx, &qdrant.CountPoints{
+			CollectionName: cfg.QdrantCollection,
+			Exact:          qdrant.PtrOf(true),
+		})
+		if err != nil {
+			return 0, fmt.Errorf("count points in collection %q: %w", cfg.QdrantCollection, err)
+		}
+		if count != 0 {
+			return 0, fmt.Errorf("collection %q contains points but manifest %q is missing: restore or rebuild the index", cfg.QdrantCollection, manifestPath)
+		}
+		if err := SaveManifest(manifestPath, manifest); err != nil {
+			return 0, err
+		}
+	}
+
+	if entry, ok := manifest.Files[doc.RelativePath]; ok && entry.ContentHash == doc.ContentHash {
+		return 0, nil
+	}
+	count, err := upsertMarkdownDocument(ctx, client, cfg, doc)
+	if err != nil {
+		return 0, err
+	}
+	manifest.Files[doc.RelativePath] = ManifestEntry{
+		ContentHash:    doc.ContentHash,
+		ActiveRevision: doc.Revision,
+		ChunkCount:     count,
+		IndexedAt:      time.Now().UTC(),
+	}
+	if err := SaveManifest(manifestPath, manifest); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func upsertMarkdownDocument(ctx context.Context, client *qdrant.Client, cfg *config.Config, doc PreparedDocument) (int, error) {
 	gemini, err := NewGeminiClient(ctx, cfg)
 	if err != nil {
 		return 0, err
@@ -61,15 +139,6 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename string
 		})
 	}
 
-	client, err := NewQdrantClient(cfg)
-	if err != nil {
-		return 0, err
-	}
-	defer client.Close()
-
-	if err := ensureMarkdownCollection(ctx, client, cfg); err != nil {
-		return 0, err
-	}
 	result, err := client.Upsert(ctx, &qdrant.UpsertPoints{
 		CollectionName: cfg.QdrantCollection,
 		Wait:           qdrant.PtrOf(true),
@@ -84,7 +153,7 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename string
 	return len(points), nil
 }
 
-func ensureMarkdownCollection(ctx context.Context, client *qdrant.Client, cfg *config.Config) error {
+func ensureMarkdownCollection(ctx context.Context, client *qdrant.Client, cfg *config.Config, allowCreate bool) error {
 	name := cfg.QdrantCollection
 	size := uint64(cfg.EmbeddingDimensions)
 
@@ -93,6 +162,9 @@ func ensureMarkdownCollection(ctx context.Context, client *qdrant.Client, cfg *c
 		return fmt.Errorf("check collection %q: %w", name, err)
 	}
 	if !exists {
+		if !allowCreate {
+			return fmt.Errorf("collection %q is missing: restore or rebuild the index", name)
+		}
 		if err := client.CreateCollection(ctx, &qdrant.CreateCollection{
 			CollectionName: name,
 			VectorsConfig: qdrant.NewVectorsConfig(&qdrant.VectorParams{

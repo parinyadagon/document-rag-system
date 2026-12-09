@@ -32,7 +32,7 @@
 |---|---|---|
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
 | ตัวอ่านเอกสาร | อ่าน Markdown พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown |
-| `ingest` | อ่าน Markdown หนึ่งไฟล์ แบ่ง chunk สร้าง embeddings ด้วย Gemini Embedding 2 และ upsert ลง Qdrant | ต่อการนำเข้า PDF, manifest และซิงก์โฟลเดอร์ |
+| `ingest` | นำเข้า Markdown หนึ่งไฟล์ลง Qdrant และบันทึก active revision ใน manifest การรันซ้ำกับไฟล์เดิมข้าม embedding | ต่อการนำเข้า PDF ล้าง revision เก่า และซิงก์โฟลเดอร์ |
 | `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v2` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
@@ -159,6 +159,7 @@ rag --env-file C:/path/to/project/.env ask "ตั้งค่า timeout อย
 GEMINI_API_KEY=your_api_key
 GEMINI_GENERATION_MODEL=gemini-3.8-flash
 RAG_DOCS_ROOT=./docs
+RAG_STATE_DIR=./.rag
 QDRANT_HOST=127.0.0.1
 QDRANT_GRPC_PORT=6334
 QDRANT_COLLECTION=rag_docs
@@ -180,13 +181,14 @@ Loader ตรวจว่า API key มีค่า, embedding model เป็�
 
 ### Smoke tests
 
-หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash โดยแทน `./docs/guide.md` ด้วยไฟล์ Markdown จริงภายใน `RAG_DOCS_ROOT` ตั้งชื่อ collection ทดลองผ่าน environment เพื่อเก็บคลังสำหรับทดสอบแยกจากคลังที่จะใช้ manifest
+หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash โดยแทน `./docs/guide.md` ด้วยไฟล์ Markdown จริงภายใน `RAG_DOCS_ROOT` ใช้ collection ทดลองใหม่กับ `RAG_STATE_DIR` ของคลังนั้น
 
 ```bash
-QDRANT_COLLECTION=rag_markdown_trial go run ./cmd/rag ingest ./docs/guide.md
+QDRANT_COLLECTION=rag_markdown_manifest_trial RAG_STATE_DIR=.rag/manifest-trial \
+  go run ./cmd/rag ingest ./docs/guide.md
 ```
 
-การรันซ้ำกับไฟล์เดิมจะ upsert ทับ point ID เดิมและเรียก Gemini ใหม่ ส่วนการจัดการ revision เก่าเป็นงานของ manifest ใน M3 สำหรับ `ask` คำสั่งด้านล่างใช้ข้อมูลเดโมที่เคยบันทึกไว้ใน `rag_demo_v2`
+ถ้าไฟล์และกติกาสร้างดัชนีเหมือนเดิม คำสั่งจะแสดง `Skipped unchanged file` ก่อนเรียก Gemini เมื่อไฟล์เปลี่ยน `ingest` จะบันทึก active revision ใหม่หลัง upsert สำเร็จ ส่วน points ของ revision เก่าจะยังอยู่ใน Qdrant จนกว่าจะต่อขั้นล้างข้อมูล สำหรับ `ask` คำสั่งด้านล่างใช้ข้อมูลเดโมที่เคยบันทึกไว้ใน `rag_demo_v2`
 
 ```bash
 go run ./cmd/rag ask "ค่า timeout เริ่มต้นเท่าไร?"
