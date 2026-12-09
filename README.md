@@ -7,9 +7,9 @@ Document RAG System is a personal document search and question-answering project
 - [x] **CLI** — Run `ingest` and `ask` with Cobra.
 - [x] **Configuration** — Load settings from `.env`.
 - [x] **Single-file ingestion** — Embed chunks from one PDF or Markdown file and store them in Qdrant with their source page or line range.
-- [x] **Sample retrieval** — Embed the question with Gemini and search for the sample in Qdrant.
-- [x] **Answers with citations** — Use ADK to answer from the retrieved sample and show its filename and page.
-- [x] **Insufficient evidence** — Return a no-data message when the sample does not support an answer.
+- [x] **Document retrieval** — Embed the question with Gemini and search active revisions from the manifest in Qdrant.
+- [x] **Answers with citations** — Use ADK to answer from retrieved evidence and show the source file and page or line range.
+- [x] **Insufficient evidence** — Return a no-data message when the retrieved evidence does not support an answer.
 - [x] **Markdown reading** — Read UTF-8 text and preserve the original line range.
 - [x] **PDF reading** — Extract text by page, preserve blank pages, and check the page count.
 - [x] **PDF inspection** — Use `ingest --inspect` to view extracted text and identify pages with no extractable text.
@@ -40,7 +40,7 @@ To try the service integration, install Docker with Compose and use a Gemini API
    docker compose -f compose.yml up -d
    ```
 
-3. Follow the [ingestion example](IMPLEMENTATION_PLAN.md#smoke-tests) to index one PDF or Markdown file in a trial collection.
+3. Follow the [CLI example](IMPLEMENTATION_PLAN.md#smoke-tests) to index one PDF or Markdown file and ask a question in the same trial collection.
 
 Use `go run ./cmd/rag ingest --inspect <file.pdf>` to inspect a local file. The Go PDF reader runs without `.env` or separately installed PDF tools. [PDF inspection and reader tests](IMPLEMENTATION_PLAN.md#document-reader-tests)
 

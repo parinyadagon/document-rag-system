@@ -33,10 +33,10 @@
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
 | ตัวอ่านเอกสาร | อ่าน Markdown พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown |
 | `ingest` | นำเข้า PDF หรือ Markdown หนึ่งไฟล์ลง Qdrant ข้าม embedding สำหรับไฟล์เดิม และล้าง revision ที่ค้างก่อนเริ่มนำเข้า | ซิงก์โฟลเดอร์ |
-| `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v2` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
-| สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
+| `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง active revisions จาก manifest | ตั้งค่า top-k และตรวจคุณภาพการค้นกับชุดคำถาม |
+| สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้าหรือช่วงบรรทัด | ตรวจคำตอบกับชุดคำถามจริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
-- ทดสอบ `ask` กับ Qdrant และ Gemini จริงแล้วทั้งคำถามที่มีคำตอบพร้อมอ้างอิงและคำถามที่หลักฐานไม่พอ ดู [ผลเดโม](#smoke-tests)
+- วิธีตรวจ `ask` กับ Qdrant และ Gemini อยู่ใน [Smoke tests](#smoke-tests)
 - `go test ./... -count=1 -v` ผ่านใน Git Bash ด้วย `CGO_ENABLED=0` และ `PATH` ที่มีเฉพาะ Go ดู [Document reader tests](#document-reader-tests)
 - เทสต์ที่เรียก Qdrant และ Gemini ใช้ build tag `integration` มีคำสั่งใน [Smoke tests](#smoke-tests)
 - การตรวจครั้งก่อนยืนยัน CLI help, รูปแบบ Compose และการ compile integration tests
@@ -188,28 +188,25 @@ QDRANT_COLLECTION=rag_document_manifest_trial RAG_STATE_DIR=.rag/document-trial 
   go run ./cmd/rag ingest ./docs/guide.pdf
 ```
 
-`ingest` เก็บกวาด revision ที่อยู่นอกชุด active revisions ใน manifest ก่อนเช็กว่าไฟล์เดิมข้ามได้ไหม โดยเก็บ points ที่ไม่มี path หรือ revision ไว้ เมื่อไฟล์เปลี่ยน `ingest` จะ upsert รุ่นใหม่ บันทึก active revision แล้วลบ points ของ revision ก่อนหน้า หากลบล้มเหลว คำสั่งจะรายงาน error และรอบถัดไปจะเก็บกวาด points ที่ค้าง สำหรับ `ask` คำสั่งด้านล่างใช้ข้อมูลเดโมที่เคยบันทึกไว้ใน `rag_demo_v2`
+`ingest` เก็บกวาด revision ที่อยู่นอกชุด active revisions ใน manifest ก่อนเช็กว่าไฟล์เดิมข้ามได้ไหม โดยเก็บ points ที่ไม่มี path หรือ revision ไว้ เมื่อไฟล์เปลี่ยน `ingest` จะ upsert รุ่นใหม่ บันทึก active revision แล้วลบ points ของ revision ก่อนหน้า หากลบล้มเหลว คำสั่งจะรายงาน error และรอบถัดไปจะเก็บกวาด points ที่ค้าง
+
+รัน `ask` กับ collection และ state directory เดียวกัน แล้วเลือกคำถามที่มีคำตอบอยู่ในไฟล์ที่นำเข้า
 
 ```bash
-go run ./cmd/rag ask "ค่า timeout เริ่มต้นเท่าไร?"
+QDRANT_COLLECTION=rag_document_manifest_trial RAG_STATE_DIR=.rag/document-trial \
+  go run ./cmd/rag ask "ค่า timeout เริ่มต้นเท่าไร?"
 ```
 
-ผลที่ได้จาก `ask` เมื่อทดสอบกับ Qdrant และ Gemini
+ผลลัพธ์จะแสดงคำตอบพร้อมอ้างอิง เช่น `guide.pdf page 3` หรือ `settings.md lines 1-3` ตามไฟล์และตำแหน่งที่ใช้ตอบ
 
-```text
-Qdrant connection successful
-Query embedding created successfully: dimensions=3072
-ค่า timeout เริ่มต้นของระบบคือ 30 วินาที
-- setup.pdf page 3
-```
-
-ลองถามเรื่องที่ไม่มีในข้อมูลตัวอย่าง
+ลองถามเรื่องที่ไม่มีในไฟล์ที่นำเข้า
 
 ```bash
-go run ./cmd/rag ask "ระบบมีนโยบายสำรองข้อมูลอย่างไร?"
+QDRANT_COLLECTION=rag_document_manifest_trial RAG_STATE_DIR=.rag/document-trial \
+  go run ./cmd/rag ask "ระบบมีนโยบายสำรองข้อมูลอย่างไร?"
 ```
 
-เดโมคืน `not found data in document` โดยไม่มีรายการอ้างอิง และจบคำสั่งด้วย exit code `0` ข้อความภาษาไทย `ไม่พบข้อมูลในเอกสาร` ยังเป็นงานของ M5
+เมื่อหลักฐานไม่พอ `ask` คืน `not found data in document` โดยไม่มีรายการอ้างอิง และจบคำสั่งด้วย exit code `0` ข้อความภาษาไทย `ไม่พบข้อมูลในเอกสาร` ยังเป็นงานของ M5
 
 ใช้คำสั่งแรกเพื่อ compile โค้ดและ integration tests จากนั้นเรียก test ที่ตรงกับบริการที่ต้องการตรวจ
 
@@ -218,6 +215,7 @@ go test -tags=integration -run '^$' ./...
 go test -tags=integration -run '^TestQdrantConnection$' -count=1 -v ./internal/rag
 go test -tags=integration -run '^TestGeminiEmbedding$' -count=1 -v ./internal/rag
 go test -tags=integration -run '^TestDeleteInactiveRevisionPoints$' -count=1 -v ./internal/rag
+go test -tags=integration -run '^TestSearchChunksUsesActiveRevisions$' -count=1 -v ./internal/rag
 ```
 
 เทสต์เหล่านี้ใช้ build tag `integration` โดย `TestQdrantConnection` และ `TestGeminiEmbedding` โหลด `../../.env` จาก directory ของ package ส่วน `TestDeleteInactiveRevisionPoints` ใช้ collection ชั่วคราวบน Qdrant ที่ `127.0.0.1:6334` และตรวจ cleanup ผ่าน `ingest` ของไฟล์เดิม
@@ -300,7 +298,7 @@ go run ./cmd/rag ingest --inspect internal/rag/testdata/blank-middle-page.pdf
 
 - [ ] สร้าง Qdrant collection เดียวตาม embedding dimensions และ Cosine distance แล้วตรวจ config ของ collection ที่มีอยู่
 - [ ] ทำ manifest สำหรับ root, collection identity, index signature และรายการเอกสารที่ active
-- [ ] สร้าง OS lock ที่ `state_dir` ให้ทุกคำสั่งที่ใช้คลังเดียวกันถือ lock เดียวกัน
+- [x] ให้ `ingest` และ `ask` ใช้ lock ของ manifest เดียวกันใน `state_dir`
 - [ ] แยก bootstrap คลังใหม่ออกจากกรณี manifest หายหรือเสีย หาก collection มีข้อมูลแต่ไม่มี manifest ให้หยุด
 - [ ] ตรวจ root และ index signature ก่อนเขียนหรือล้างข้อมูล
 - [x] ล้าง revision ที่ไม่ active ขณะถือ lock ก่อนข้ามไฟล์เดิมหรือเริ่มนำเข้า PDF หรือ Markdown
@@ -338,22 +336,22 @@ Qdrant และไฟล์ JSON ไม่ได้อยู่ใน transacti
 - [x] สร้าง collection ตัวอย่างแบบ unnamed dense vector ขนาดเดียวกับ embedding และ Cosine distance แล้ว upsert point ก่อนเรียก Query
 - [x] ปฏิเสธคำถามว่าง
 - [ ] ตรวจ input ที่ยาวเกินขอบเขตและแสดง validation error
-- [ ] ค้นด้วย top 6 พร้อม filter เฉพาะ active revisions จาก manifest
-- [ ] คืน SearchResult ที่มี Text, SourcePath, Page, LineStart, LineEnd และ Score โดยตรวจว่า payload มีแหล่งอ้างอิงที่ใช้ได้
-- [ ] หาก active revisions ว่าง ให้คืนผลว่างก่อน Query โดยไม่ถอด filter เพื่อค้นทุก revision
+- [x] ค้นด้วย top 6 พร้อม filter เฉพาะ active revisions จาก manifest
+- [x] คืน SearchResult ที่มี Text, SourcePath, Page, LineStart, LineEnd และ Score โดยตรวจว่า payload มีแหล่งอ้างอิงที่ใช้ได้
+- [x] คืนผลว่างก่อน Query เมื่อ manifest ไม่มี active revisions
 - [x] แยก query error ออกจากผลค้นหาว่างในเดโม
 - [ ] ทดสอบกรณี collection ไม่มีอยู่และ dimensions ไม่ตรง
 - [ ] ให้ `ask` แสดงหลักฐานในโหมดตรวจผลค้นหาได้ ก่อนเปิดส่วนสร้างคำตอบจริง
 - [ ] เตรียมคำถามที่รู้คำตอบประมาณ 20 ข้อ และบันทึกไฟล์/ตำแหน่งที่คาดว่าจะพบ
 - [ ] ตรวจคำถามไทยจากเอกสารอังกฤษ คำถามหลายไฟล์ และคำถามที่ใช้ศัพท์ใกล้เคียงแต่คนละความหมาย
 
-### สัญญาส่วนค้นหาและการทดลองด้วยข้อมูล seed
+### สัญญาส่วนค้นหา
 
-รูปแบบที่ออกแบบไว้คือ `SearchChunks(ctx, client, cfg, queryVector, activeRevisions)` ซึ่งคืน `[]SearchResult` หรือ error โดยรับ query vector ที่ EmbedQuery สร้างไว้แล้ว
+`SearchChunks(ctx, client, collection, activeRevisions, queryVector)` คืน `[]SearchResult` หรือ error โดยรับ query vector ที่ `EmbedQuery` สร้างไว้แล้ว
 
 ภายในใช้ `client.Query` พร้อม `CollectionName`, `NewQuery(queryVector...)`, `Limit`, `WithPayload` และ `NewMatchKeywords("revision", activeRevisions...)` แปลง payload เป็น SearchResult โดยต้องมี `text`, `source_path` และหน้า PDF หรือช่วงบรรทัดที่ถูกต้อง
 
-เดโมปัจจุบันเรียก `SearchChunks(ctx, client, "rag_demo_v2", "demo-v2", queryVector)` โดยใช้ `NewMatch("revision", revision)` และจำกัดผลไว้ที่ 6 รายการ Payload ที่ใช้ประกอบด้วย `text`, `source_path`, `page`, `chunk_index` และ `revision` ฟังก์ชันตรวจว่ามีข้อความ ชื่อไฟล์ และเลขหน้า PDF ที่ถูกต้องก่อนคืนผลให้ ADK ขั้นถัดไปใช้ active revisions จาก manifest และเพิ่มแหล่งอ้างอิงแบบช่วงบรรทัด
+`SearchDocumentEvidence` ถือ read lock ขณะตรวจ manifest สร้าง query embedding และค้น Qdrant จากนั้นปล่อย lock ก่อนส่งหลักฐานให้ ADK
 
 Query ที่สำเร็จยืนยันการติดต่อ Qdrant ได้ จึงไม่จำเป็นต้องคง HealthCheck แยกไว้ใน flow ค้นหาจริง หลังเริ่มใช้ Query แล้ว
 

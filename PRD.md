@@ -20,8 +20,8 @@ Go ควบคุมการนำเข้าและการค้นห�
 สถานะ ณ 9 ธันวาคม 2026
 
 - `ingest` รับ PDF หรือ Markdown หนึ่งไฟล์ สร้าง embeddings ด้วย Gemini Embedding 2 และบันทึก chunks ลง Qdrant พร้อมเลขหน้าหรือช่วงบรรทัดต้นฉบับ
-- `ask` ใช้ `EmbedQuery` และค้นด้วย `SearchChunks` โดยกรอง `demo-v2` จากนั้นส่งหลักฐานให้ ADK agent ในหน่วยความจำสำหรับคำถามนั้น
-- เดโมที่ทดสอบกับ Qdrant และ Gemini ตอบว่าค่า timeout เริ่มต้นคือ 30 วินาที พร้อมอ้างอิง `setup.pdf` หน้า 3 จาก metadata ตัวอย่าง เมื่อถามเรื่องนโยบายสำรองข้อมูล เดโมแสดง `not found data in document` ส่วนข้อความภาษาไทยยังเป็นข้อกำหนดของ v1
+- `ask` ใช้ `EmbedQuery` และค้นด้วย `SearchChunks` โดยกรอง active revisions จาก manifest จากนั้นส่งหลักฐานให้ ADK agent และแสดงชื่อไฟล์พร้อมเลขหน้าหรือช่วงบรรทัด
+- เมื่อหลักฐานไม่พอ `ask` แสดง `not found data in document` โดยไม่มีรายการอ้างอิง ส่วนข้อความภาษาไทยเป็นข้อกำหนดของ v1
 - ตัวอ่าน Markdown คืนข้อความพร้อมช่วงบรรทัด ส่วนตัวอ่าน PDF ใช้ `ledongthuc/pdf` อ่านจาก bytes ชุดเดียวและเก็บเลขหน้าจริงพร้อมหน้าว่าง PDF ที่ดึงข้อความไม่ได้ทั้งไฟล์จะคืน error
 - `ingest --inspect` แสดงข้อความจาก PDF ในเครื่องพร้อมเลขหน้าที่ดึงข้อความไม่ได้ โหมดนี้ใช้งานได้โดยไม่ต้องมี `.env` หรือ credentials
 
@@ -318,7 +318,7 @@ SearchChunks(ctx, client, cfg, queryVector, activeRevisions)
 }
 ```
 
-`demo-v2` เป็น revision ของข้อมูลตัวอย่างใน `rag_demo_v2` ก่อนทดสอบค้นหาให้รัน `ingest` เพื่อสร้าง collection แบบ unnamed dense vector และบันทึก point ของเอกสารตัวอย่าง ส่วน v1 ใช้ active revisions จาก manifest ตามส่วน 7.4
+`demo-v2` เป็นตัวอย่าง revision จากเดโม ก่อนทดสอบกับไฟล์จริงให้รัน `ingest` เพื่อสร้าง points แล้วใช้ `ask` กับ collection และ state directory เดียวกัน การค้นจะใช้ active revisions จาก manifest ตามส่วน 7.4
 
 ### 7.4 ข้อมูลใน manifest
 
