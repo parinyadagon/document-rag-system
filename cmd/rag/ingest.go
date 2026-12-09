@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -38,12 +37,7 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 2*time.Minute)
 			defer cancel()
 
-			stateDir := strings.TrimSpace(os.Getenv("RAG_STATE_DIR"))
-			if stateDir == "" {
-				stateDir = ".rag"
-			}
-			manifestPath := filepath.Join(stateDir, "manifest.json")
-			count, err := rag.IngestDocumentFile(ctx, cfg, args[0], manifestPath)
+			count, err := rag.IngestDocumentFile(ctx, cfg, args[0], indexManifestPath())
 			if err != nil {
 				return err
 			}

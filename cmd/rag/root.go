@@ -1,9 +1,21 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
+
 	config "github.com/parinyadagon/document-rag-system/internal/config"
 	"github.com/spf13/cobra"
 )
+
+func indexManifestPath() string {
+	dir := strings.TrimSpace(os.Getenv("RAG_STATE_DIR"))
+	if dir == "" {
+		dir = ".rag"
+	}
+	return filepath.Join(dir, "manifest.json")
+}
 
 func newRootCommand() *cobra.Command {
 	var cfg config.Config
