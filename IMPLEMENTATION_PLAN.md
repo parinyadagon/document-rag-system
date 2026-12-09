@@ -1,7 +1,7 @@
 # แผน implement Document RAG System v1
 
 - วันที่: 26 พฤศจิกายน 2026
-- อัปเดตล่าสุด: 7 ธันวาคม 2026
+- อัปเดตล่าสุด: 9 ธันวาคม 2026
 - อ้างอิง: [PRD](PRD.md)
 - สถานะ: แผนงานสำหรับผู้ใช้ implement เอง เกณฑ์จบแต่ละระยะต้องยืนยันด้วยผลทดสอบจริง
 
@@ -26,13 +26,13 @@
 
 ### 1.1 ความคืบหน้าจาก repository
 
-สถานะ ณ 7 ธันวาคม 2026
+สถานะ ณ 9 ธันวาคม 2026
 
 | ส่วน | มีแล้ว | ยังต้องทำ |
 |---|---|---|
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
 | ตัวอ่านเอกสาร | อ่าน Markdown พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown |
-| `ingest` | สร้าง document embedding ด้วย Gemini Embedding 2 แล้ว upsert point ตัวอย่างใน `rag_demo_v2` | เชื่อมตัวอ่านไฟล์จริง, chunking, manifest และซิงก์โฟลเดอร์ |
+| `ingest` | อ่าน Markdown หนึ่งไฟล์ แบ่ง chunk สร้าง embeddings ด้วย Gemini Embedding 2 และ upsert ลง Qdrant | ต่อการนำเข้า PDF, manifest และซิงก์โฟลเดอร์ |
 | `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v2` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
@@ -180,10 +180,15 @@ Loader ตรวจว่า API key มีค่า, embedding model เป็�
 
 ### Smoke tests
 
-หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash คำสั่ง `ingest` ต้องรับ path และเดโมใช้ข้อความที่กำหนดในโค้ดเพื่อ upsert point `1` ลง `rag_demo_v2` ให้รัน `ingest` ก่อน `ask` เพื่อสร้าง point สำหรับโมเดลรุ่นนี้
+หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash โดยแทน `./docs/guide.md` ด้วยไฟล์ Markdown จริงภายใน `RAG_DOCS_ROOT` ตั้งชื่อ collection ทดลองผ่าน environment เพื่อเก็บคลังสำหรับทดสอบแยกจากคลังที่จะใช้ manifest
 
 ```bash
-go run ./cmd/rag ingest ./docs
+QDRANT_COLLECTION=rag_markdown_trial go run ./cmd/rag ingest ./docs/guide.md
+```
+
+การรันซ้ำกับไฟล์เดิมจะ upsert ทับ point ID เดิมและเรียก Gemini ใหม่ ส่วนการจัดการ revision เก่าเป็นงานของ manifest ใน M3 สำหรับ `ask` คำสั่งด้านล่างใช้ข้อมูลเดโมที่เคยบันทึกไว้ใน `rag_demo_v2`
+
+```bash
 go run ./cmd/rag ask "ค่า timeout เริ่มต้นเท่าไร?"
 ```
 

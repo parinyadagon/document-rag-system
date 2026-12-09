@@ -6,7 +6,7 @@ Document RAG System is a personal document search and question-answering project
 
 - [x] **CLI** — Run `ingest` and `ask` with Cobra.
 - [x] **Configuration** — Load settings from `.env`.
-- [x] **Sample ingestion** — Generate an embedding with Gemini and store the built-in sample in Qdrant.
+- [x] **Single Markdown file ingestion** — Embed each chunk with Gemini and store it in Qdrant with its source line range.
 - [x] **Sample retrieval** — Embed the question with Gemini and search for the sample in Qdrant.
 - [x] **Answers with citations** — Use ADK to answer from the retrieved sample and show its filename and page.
 - [x] **Insufficient evidence** — Return a no-data message when the sample does not support an answer.
@@ -40,7 +40,7 @@ To try the service integration, install Docker with Compose and use a Gemini API
    docker compose -f compose.yml up -d
    ```
 
-3. Run the [CLI demo](IMPLEMENTATION_PLAN.md#smoke-tests) to store the sample and try asking a question.
+3. Follow the [ingestion example](IMPLEMENTATION_PLAN.md#smoke-tests) to index one Markdown file in a trial collection.
 
 Use `go run ./cmd/rag ingest --inspect <file.pdf>` to inspect a local file. The Go PDF reader runs without `.env` or separately installed PDF tools. [PDF inspection and reader tests](IMPLEMENTATION_PLAN.md#document-reader-tests)
 

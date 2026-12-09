@@ -17,7 +17,7 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 	var inspect bool
 	cmd := &cobra.Command{
 		Use:   "ingest <path>",
-		Short: "input file or sync main folder",
+		Short: "Index one Markdown file",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 				return err
@@ -34,84 +34,18 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 				return inspectFile(cmd, args[0])
 			}
 
-			if strings.TrimSpace(cfg.DocsRoot) == "" {
-				return errors.New("RAG_DOCS_ROOT is required")
-			}
+			ctx, cancel := context.WithTimeout(cmd.Context(), 2*time.Minute)
+			defer cancel()
 
-			client, err := rag.NewQdrantClient(cfg)
+			count, err := rag.IngestMarkdownFile(ctx, cfg, args[0])
 			if err != nil {
 				return err
 			}
-
-			defer func() {
-				if err := client.Close(); err != nil {
-					fmt.Fprintf(
-						cmd.ErrOrStderr(),
-						"close Qdrant client: %v\n",
-						err,
-					)
-				}
-			}()
-
-			qdrantCtx, cancelQdrant := context.WithTimeout(
-				cmd.Context(),
-				5*time.Second,
-			)
-			defer cancelQdrant()
-
-			if _, err := client.HealthCheck(qdrantCtx); err != nil {
-				return fmt.Errorf("Qdrant health check failed: %w", err)
-			}
-
-			fmt.Fprintln(
-				cmd.OutOrStdout(),
-				"Qdrant connection successful",
-			)
-
-			embeddingCtx, cancelEmbedding := context.WithTimeout(
-				cmd.Context(),
-				30*time.Second,
-			)
-			defer cancelEmbedding()
-
-			geminiClient, err := rag.NewGeminiClient(embeddingCtx, cfg)
-			if err != nil {
-				return err
-			}
-
-			text := "ค่า timeout เริ่มต้นของระบบคือ 30 วินาที"
-
-			vector, err := rag.EmbedDocument(
-				embeddingCtx,
-				geminiClient,
-				cfg,
-				text,
-			)
-			if err != nil {
-				return err
-			}
-
-			fmt.Fprintf(
-				cmd.OutOrStdout(),
-				"Embedding created successfully: dimensions=%d\n",
-				len(vector),
-			)
-
-			saveCtx, cancelSave := context.WithTimeout(
-				cmd.Context(),
-				10*time.Second,
-			)
-			defer cancelSave()
-
-			if err := rag.SeedDemoPoint(saveCtx, client, text, vector); err != nil {
-				return err
-			}
-
-			fmt.Fprintf(cmd.OutOrStdout(), "Save demo point 1 to %s\n", rag.DemoCollection)
+			fmt.Fprintf(cmd.OutOrStdout(), "Indexed %d chunks in %s\n", count, cfg.QdrantCollection)
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&inspect, "inspect", false, "Show extracted PDF pages")
+	cmd.Flags().BoolVar(&inspect, "inspect", false, "Show extracted PDF or Markdown text")
 	return cmd
 }
 

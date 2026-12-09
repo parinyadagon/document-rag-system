@@ -2,11 +2,32 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/parinyadagon/document-rag-system/internal/config"
 )
+
+func TestIngestReportsMissingMarkdownFile(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "missing.md")
+	cmd := newIngestCommand(&config.Config{
+		DocsRoot:         root,
+		QdrantCollection: "rag_markdown_trial",
+		QdrantHost:       "127.0.0.1",
+		QdrantPort:       1,
+	})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{file})
+	if err := cmd.Execute(); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("ingest missing Markdown file: got %v, want file-not-found error", err)
+	}
+}
 
 func TestIngestInspectPDFReportsBlankPage(t *testing.T) {
 	t.Setenv("QDRANT_GRPC_PORT", "invalid")

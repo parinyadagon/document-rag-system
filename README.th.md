@@ -6,7 +6,7 @@ Document RAG System คือโปรเจกต์ค้นหาและถ
 
 - [x] **CLI** — ใช้คำสั่ง `ingest` และ `ask` ผ่าน Cobra ได้
 - [x] **การตั้งค่า** — โหลดค่าจาก `.env` ได้
-- [x] **นำเข้าข้อมูลตัวอย่าง** — สร้าง embedding ของข้อความที่อยู่ในโค้ดด้วย Gemini แล้วบันทึกลง Qdrant ได้
+- [x] **นำเข้า Markdown หนึ่งไฟล์** — สร้าง embedding ของแต่ละ chunk ด้วย Gemini แล้วบันทึกลง Qdrant พร้อมช่วงบรรทัดต้นฉบับ
 - [x] **ค้นข้อมูลตัวอย่าง** — สร้าง embedding ของคำถามด้วย Gemini แล้วค้นข้อความตัวอย่างใน Qdrant ได้
 - [x] **ตอบพร้อมอ้างอิง** — ใช้ ADK ตอบจากข้อความตัวอย่างที่ค้นเจอ พร้อมแสดงชื่อไฟล์และเลขหน้าที่กำหนดไว้สำหรับเดโม
 - [x] **กรณีหลักฐานไม่พอ** — แสดงข้อความแจ้งว่าไม่พบข้อมูลเมื่อข้อความตัวอย่างตอบคำถามไม่ได้
@@ -40,7 +40,7 @@ go run ./cmd/rag --help
    docker compose -f compose.yml up -d
    ```
 
-3. รัน [เดโมผ่าน CLI](IMPLEMENTATION_PLAN.md#smoke-tests) เพื่อบันทึกข้อความตัวอย่างและลองถามคำถาม
+3. ใช้ [ตัวอย่างคำสั่ง ingest](IMPLEMENTATION_PLAN.md#smoke-tests) เพื่อทำดัชนี Markdown หนึ่งไฟล์ใน collection ทดลอง
 
 ใช้ `go run ./cmd/rag ingest --inspect <file.pdf>` เพื่อตรวจ PDF ในเครื่องได้โดยไม่ต้องมี `.env` หรือติดตั้งเครื่องมือ PDF แยก [วิธีตรวจ PDF และรันเทสต์ตัวอ่านเอกสาร](IMPLEMENTATION_PLAN.md#document-reader-tests)
 
