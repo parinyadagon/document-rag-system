@@ -59,22 +59,27 @@ func readMarkdownFile(path string, readFile func(string) ([]byte, error)) (TextB
 }
 
 func ReadPDF(ctx context.Context, path string) ([]TextBlock, error) {
+	blocks, _, err := readPDFFile(ctx, path, os.ReadFile)
+	return blocks, err
+}
+
+func readPDFFile(ctx context.Context, path string, readFile func(string) ([]byte, error)) ([]TextBlock, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("read PDF %q: %w", path, err)
+		return nil, nil, fmt.Errorf("read PDF %q: %w", path, err)
 	}
-	data, err := os.ReadFile(path)
+	data, err := readFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read PDF %q: %w", path, err)
+		return nil, nil, fmt.Errorf("read PDF %q: %w", path, err)
 	}
 
 	blocks, err := extractPDF(ctx, path, data)
 	if err != nil {
-		return nil, fmt.Errorf("read PDF %q: %w", path, err)
+		return nil, nil, fmt.Errorf("read PDF %q: %w", path, err)
 	}
-	return blocks, nil
+	return blocks, data, nil
 }
 
 func extractPDF(ctx context.Context, path string, data []byte) (blocks []TextBlock, err error) {

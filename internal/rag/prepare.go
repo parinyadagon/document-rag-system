@@ -1,6 +1,7 @@
 package rag
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -20,6 +21,25 @@ type PreparedDocument struct {
 }
 
 func PrepareMarkdownFile(docsRoot, relativePath, indexSignature string) (PreparedDocument, error) {
+	return prepareFile(docsRoot, relativePath, indexSignature, func(root *os.Root, path string) ([]TextBlock, []byte, error) {
+		block, data, err := readMarkdownFile(path, root.ReadFile)
+		if err != nil {
+			return nil, nil, err
+		}
+		return []TextBlock{block}, data, nil
+	})
+}
+
+func PreparePDFFile(ctx context.Context, docsRoot, relativePath, indexSignature string) (PreparedDocument, error) {
+	return prepareFile(docsRoot, relativePath, indexSignature, func(root *os.Root, path string) ([]TextBlock, []byte, error) {
+		return readPDFFile(ctx, path, root.ReadFile)
+	})
+}
+
+func prepareFile(
+	docsRoot, relativePath, indexSignature string,
+	read func(*os.Root, string) ([]TextBlock, []byte, error),
+) (PreparedDocument, error) {
 	if !filepath.IsLocal(relativePath) {
 		return PreparedDocument{}, fmt.Errorf("path must be relative to docs root: %q", relativePath)
 	}
@@ -31,7 +51,7 @@ func PrepareMarkdownFile(docsRoot, relativePath, indexSignature string) (Prepare
 	}
 	defer root.Close()
 
-	block, data, err := readMarkdownFile(path, root.ReadFile)
+	blocks, data, err := read(root, path)
 	if err != nil {
 		return PreparedDocument{}, err
 	}
@@ -41,7 +61,7 @@ func PrepareMarkdownFile(docsRoot, relativePath, indexSignature string) (Prepare
 		return PreparedDocument{}, err
 	}
 
-	chunks := ChunkBlocks([]TextBlock{block})
+	chunks := ChunkBlocks(blocks)
 	prepared := make([]PreparedChunk, len(chunks))
 	for i, chunk := range chunks {
 		prepared[i] = PreparedChunk{Chunk: chunk, PointID: ChunkPointID(revision, i)}
