@@ -101,13 +101,15 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 	if err != nil {
 		return 0, err
 	}
-	manifest.Files[doc.RelativePath] = ManifestEntry{
+	entry := ManifestEntry{
 		ContentHash:    doc.ContentHash,
 		ActiveRevision: doc.Revision,
 		ChunkCount:     count,
 		IndexedAt:      time.Now().UTC(),
 	}
-	if err := SaveManifest(manifestPath, manifest); err != nil {
+	if err := publishMarkdownRevision(manifestPath, manifest, doc.RelativePath, entry, func(previous string) error {
+		return deleteDocumentRevisionPoints(ctx, client, cfg.QdrantCollection, doc.RelativePath, previous)
+	}); err != nil {
 		return 0, err
 	}
 	return count, nil

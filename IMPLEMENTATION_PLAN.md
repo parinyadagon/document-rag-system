@@ -32,7 +32,7 @@
 |---|---|---|
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
 | ตัวอ่านเอกสาร | อ่าน Markdown พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown |
-| `ingest` | นำเข้า Markdown หนึ่งไฟล์ลง Qdrant และบันทึก active revision ใน manifest การรันซ้ำกับไฟล์เดิมข้าม embedding | ต่อการนำเข้า PDF ล้าง revision เก่า และซิงก์โฟลเดอร์ |
+| `ingest` | นำเข้า Markdown หนึ่งไฟล์ลง Qdrant ข้ามไฟล์เดิม และลบ points ของ revision ก่อนหน้าหลังบันทึก active revision ใหม่ | ต่อการนำเข้า PDF เก็บกวาด revision ที่ค้าง และซิงก์โฟลเดอร์ |
 | `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v2` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
@@ -188,7 +188,7 @@ QDRANT_COLLECTION=rag_markdown_manifest_trial RAG_STATE_DIR=.rag/manifest-trial 
   go run ./cmd/rag ingest ./docs/guide.md
 ```
 
-ถ้าไฟล์และกติกาสร้างดัชนีเหมือนเดิม คำสั่งจะแสดง `Skipped unchanged file` ก่อนเรียก Gemini เมื่อไฟล์เปลี่ยน `ingest` จะบันทึก active revision ใหม่หลัง upsert สำเร็จ ส่วน points ของ revision เก่าจะยังอยู่ใน Qdrant จนกว่าจะต่อขั้นล้างข้อมูล สำหรับ `ask` คำสั่งด้านล่างใช้ข้อมูลเดโมที่เคยบันทึกไว้ใน `rag_demo_v2`
+ถ้าไฟล์และกติกาสร้างดัชนีเหมือนเดิม คำสั่งจะแสดง `Skipped unchanged file` ก่อนเรียก Gemini เมื่อไฟล์เปลี่ยน `ingest` จะ upsert รุ่นใหม่ บันทึก active revision แล้วลบ points ของ revision ก่อนหน้าโดยกรองตาม path และ revision หากลบล้มเหลว คำสั่งจะรายงาน error และ manifest ยังคงชี้ revision ใหม่ สำหรับ `ask` คำสั่งด้านล่างใช้ข้อมูลเดโมที่เคยบันทึกไว้ใน `rag_demo_v2`
 
 ```bash
 go run ./cmd/rag ask "ค่า timeout เริ่มต้นเท่าไร?"
@@ -308,7 +308,7 @@ go run ./cmd/rag ingest --inspect internal/rag/testdata/blank-middle-page.pdf
 - [ ] เริ่มเรียก embedding ทีละ chunk เพื่อให้แต่ละ point ได้หนึ่ง vector
 - [ ] Upsert points พร้อม revision และ source metadata แล้วรอให้ operation เสร็จก่อนเผยแพร่ revision
 - [ ] บันทึก manifest ใหม่แบบ atomic หลัง points ของไฟล์ครบเท่านั้น
-- [ ] ลบ revision เก่าหลัง manifest เปลี่ยนสำเร็จ และรายงานหากล้างข้อมูลไม่สำเร็จ
+- [x] ลบ revision ก่อนหน้าของ Markdown หลัง manifest เปลี่ยนสำเร็จ และรายงานหากลบไม่สำเร็จ
 - [ ] ให้ไฟล์เดียวที่ไม่มีอยู่คืน error โดยไม่แก้ manifest ของไฟล์นั้น
 
 ลำดับ commit ของไฟล์คือ `prepare chunks → embed → upsert → wait → replace manifest → delete old revision` ส่วน search จะอนุญาตเฉพาะ revision ใน manifest
