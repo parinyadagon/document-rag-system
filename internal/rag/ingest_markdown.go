@@ -92,6 +92,8 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 		if err := SaveManifest(manifestPath, manifest); err != nil {
 			return 0, err
 		}
+	} else if err := deleteInactiveRevisionPoints(ctx, client, manifest); err != nil {
+		return 0, err
 	}
 
 	if entry, ok := manifest.Files[doc.RelativePath]; ok && entry.ContentHash == doc.ContentHash {
