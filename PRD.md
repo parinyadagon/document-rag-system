@@ -19,7 +19,7 @@ Go ควบคุมการนำเข้าและการค้นห�
 
 สถานะ ณ 9 ธันวาคม 2026
 
-- `ingest` รับ Markdown หนึ่งไฟล์ สร้าง embeddings ด้วย Gemini Embedding 2 และบันทึก chunks ลง Qdrant พร้อมช่วงบรรทัดต้นฉบับ
+- `ingest` รับ PDF หรือ Markdown หนึ่งไฟล์ สร้าง embeddings ด้วย Gemini Embedding 2 และบันทึก chunks ลง Qdrant พร้อมเลขหน้าหรือช่วงบรรทัดต้นฉบับ
 - `ask` ใช้ `EmbedQuery` และค้นด้วย `SearchChunks` โดยกรอง `demo-v2` จากนั้นส่งหลักฐานให้ ADK agent ในหน่วยความจำสำหรับคำถามนั้น
 - เดโมที่ทดสอบกับ Qdrant และ Gemini ตอบว่าค่า timeout เริ่มต้นคือ 30 วินาที พร้อมอ้างอิง `setup.pdf` หน้า 3 จาก metadata ตัวอย่าง เมื่อถามเรื่องนโยบายสำรองข้อมูล เดโมแสดง `not found data in document` ส่วนข้อความภาษาไทยยังเป็นข้อกำหนดของ v1
 - ตัวอ่าน Markdown คืนข้อความพร้อมช่วงบรรทัด ส่วนตัวอ่าน PDF ใช้ `ledongthuc/pdf` อ่านจาก bytes ชุดเดียวและเก็บเลขหน้าจริงพร้อมหน้าว่าง PDF ที่ดึงข้อความไม่ได้ทั้งไฟล์จะคืน error

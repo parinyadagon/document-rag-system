@@ -32,7 +32,7 @@
 |---|---|---|
 | CLI และ config | Cobra `ingest` และ `ask` โหลด config 8 ค่าจาก `.env` ส่วน `ingest --inspect` อ่าน PDF ในเครื่องโดยตรง | ตรวจ arguments, config และขอบเขต docs root |
 | ตัวอ่านเอกสาร | อ่าน Markdown พร้อมช่วงบรรทัด อ่านและตรวจ PDF รายหน้าด้วย `ingest --inspect` | เพิ่มผลตรวจช่วงบรรทัดให้ Markdown |
-| `ingest` | นำเข้า Markdown หนึ่งไฟล์ลง Qdrant ข้าม embedding สำหรับไฟล์เดิม และล้าง revision ที่ค้างก่อนเริ่มนำเข้า | ต่อการนำเข้า PDF และซิงก์โฟลเดอร์ |
+| `ingest` | นำเข้า PDF หรือ Markdown หนึ่งไฟล์ลง Qdrant ข้าม embedding สำหรับไฟล์เดิม และล้าง revision ที่ค้างก่อนเริ่มนำเข้า | ซิงก์โฟลเดอร์ |
 | `ask` และ retrieval | สร้าง query embedding แล้วค้นด้วย `SearchChunks` สูงสุด 6 รายการ โดยกรอง `demo-v2` | อ่าน active revisions จาก manifest, ตั้งค่า top-k และรองรับช่วงบรรทัด |
 | สร้างคำตอบ | ADK ใช้หลักฐานที่ค้นมา ส่ง source IDs กลับให้ Go แสดงชื่อไฟล์และเลขหน้า | ตรวจคำตอบกับไฟล์จริงและปรับข้อความกรณีหลักฐานไม่พอให้ตรง PRD |
 
@@ -181,11 +181,11 @@ Loader ตรวจว่า API key มีค่า, embedding model เป็�
 
 ### Smoke tests
 
-หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash โดยแทน `./docs/guide.md` ด้วยไฟล์ Markdown จริงภายใน `RAG_DOCS_ROOT` ใช้ collection ทดลองใหม่กับ `RAG_STATE_DIR` ของคลังนั้น
+หลังตั้งค่า `.env` และเปิด Qdrant ตาม README ให้รันจากโฟลเดอร์โปรเจกต์ด้วย Git Bash โดยแทน `./docs/guide.pdf` ด้วยไฟล์ PDF หรือ Markdown จริงภายใน `RAG_DOCS_ROOT` ใช้ collection ทดลองใหม่กับ `RAG_STATE_DIR` ของคลังนั้น
 
 ```bash
-QDRANT_COLLECTION=rag_markdown_manifest_trial RAG_STATE_DIR=.rag/manifest-trial \
-  go run ./cmd/rag ingest ./docs/guide.md
+QDRANT_COLLECTION=rag_document_manifest_trial RAG_STATE_DIR=.rag/document-trial \
+  go run ./cmd/rag ingest ./docs/guide.pdf
 ```
 
 `ingest` เก็บกวาด revision ที่อยู่นอกชุด active revisions ใน manifest ก่อนเช็กว่าไฟล์เดิมข้ามได้ไหม โดยเก็บ points ที่ไม่มี path หรือ revision ไว้ เมื่อไฟล์เปลี่ยน `ingest` จะ upsert รุ่นใหม่ บันทึก active revision แล้วลบ points ของ revision ก่อนหน้า หากลบล้มเหลว คำสั่งจะรายงาน error และรอบถัดไปจะเก็บกวาด points ที่ค้าง สำหรับ `ask` คำสั่งด้านล่างใช้ข้อมูลเดโมที่เคยบันทึกไว้ใน `rag_demo_v2`
@@ -303,13 +303,13 @@ go run ./cmd/rag ingest --inspect internal/rag/testdata/blank-middle-page.pdf
 - [ ] สร้าง OS lock ที่ `state_dir` ให้ทุกคำสั่งที่ใช้คลังเดียวกันถือ lock เดียวกัน
 - [ ] แยก bootstrap คลังใหม่ออกจากกรณี manifest หายหรือเสีย หาก collection มีข้อมูลแต่ไม่มี manifest ให้หยุด
 - [ ] ตรวจ root และ index signature ก่อนเขียนหรือล้างข้อมูล
-- [x] ล้าง revision ที่ไม่ active ขณะถือ lock ก่อนข้ามไฟล์เดิมหรือเริ่มนำเข้า Markdown
+- [x] ล้าง revision ที่ไม่ active ขณะถือ lock ก่อนข้ามไฟล์เดิมหรือเริ่มนำเข้า PDF หรือ Markdown
 - [ ] ถ้า path, content hash และ index signature ตรงกับเดิม ให้ข้ามไฟล์โดยไม่เรียก embedding
 - [ ] สร้าง document embeddings ของทุก chunk ผ่าน `EmbedDocument` และตรวจจำนวน vectors กับ dimensions
 - [ ] เริ่มเรียก embedding ทีละ chunk เพื่อให้แต่ละ point ได้หนึ่ง vector
 - [ ] Upsert points พร้อม revision และ source metadata แล้วรอให้ operation เสร็จก่อนเผยแพร่ revision
 - [ ] บันทึก manifest ใหม่แบบ atomic หลัง points ของไฟล์ครบเท่านั้น
-- [x] ลบ revision ก่อนหน้าของ Markdown หลัง manifest เปลี่ยนสำเร็จ และรายงานหากลบไม่สำเร็จ
+- [x] ลบ revision ก่อนหน้าของ PDF หรือ Markdown หลัง manifest เปลี่ยนสำเร็จ และรายงานหากลบไม่สำเร็จ
 - [ ] ให้ไฟล์เดียวที่ไม่มีอยู่คืน error โดยไม่แก้ manifest ของไฟล์นั้น
 
 ลำดับ commit ของไฟล์คือ `prepare chunks → embed → upsert → wait → replace manifest → delete old revision` ส่วน search จะอนุญาตเฉพาะ revision ใน manifest
