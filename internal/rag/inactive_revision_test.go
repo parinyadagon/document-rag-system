@@ -137,7 +137,7 @@ func TestDeleteInactiveRevisionPoints(t *testing.T) {
 	if err := SaveManifest(manifestPath, manifest); err != nil {
 		t.Fatal(err)
 	}
-	count, err := IngestMarkdownFile(ctx, &cfg, file, manifestPath)
+	count, err := IngestDocumentFile(ctx, &cfg, file, manifestPath)
 	if err != nil || count != 0 {
 		t.Fatalf("unchanged ingest = (%d, %v), want (0, nil)", count, err)
 	}

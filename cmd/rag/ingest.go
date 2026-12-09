@@ -18,7 +18,7 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 	var inspect bool
 	cmd := &cobra.Command{
 		Use:   "ingest <path>",
-		Short: "Index one Markdown file",
+		Short: "Index one PDF or Markdown file",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 				return err
@@ -43,7 +43,7 @@ func newIngestCommand(cfg *config.Config) *cobra.Command {
 				stateDir = ".rag"
 			}
 			manifestPath := filepath.Join(stateDir, "manifest.json")
-			count, err := rag.IngestMarkdownFile(ctx, cfg, args[0], manifestPath)
+			count, err := rag.IngestDocumentFile(ctx, cfg, args[0], manifestPath)
 			if err != nil {
 				return err
 			}

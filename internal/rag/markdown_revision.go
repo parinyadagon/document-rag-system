@@ -8,7 +8,7 @@ import (
 	"github.com/qdrant/go-client/qdrant"
 )
 
-func publishMarkdownRevision(
+func publishDocumentRevision(
 	manifestPath string,
 	manifest Manifest,
 	path string,

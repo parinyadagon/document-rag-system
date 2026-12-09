@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestPublishMarkdownRevision(t *testing.T) {
+func TestPublishDocumentRevision(t *testing.T) {
 	const path = "guide.md"
 	deleteErr := errors.New("Qdrant delete failed")
 	tests := []struct {
@@ -56,7 +56,7 @@ func TestPublishMarkdownRevision(t *testing.T) {
 			}
 
 			deleted := ""
-			err := publishMarkdownRevision(manifestPath, manifest, path, entry, func(revision string) error {
+			err := publishDocumentRevision(manifestPath, manifest, path, entry, func(revision string) error {
 				deleted = revision
 				saved, err := LoadManifest(manifestPath)
 				if err != nil {

@@ -14,7 +14,7 @@ import (
 	"github.com/qdrant/go-client/qdrant"
 )
 
-func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manifestPath string) (int, error) {
+func IngestDocumentFile(ctx context.Context, cfg *config.Config, filename, manifestPath string) (int, error) {
 	if strings.TrimSpace(cfg.DocsRoot) == "" || strings.TrimSpace(cfg.QdrantCollection) == "" {
 		return 0, fmt.Errorf("RAG_DOCS_ROOT and QDRANT_COLLECTION are required")
 	}
@@ -24,7 +24,7 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 	}
 	path, err := filepath.Abs(filename)
 	if err != nil {
-		return 0, fmt.Errorf("resolve Markdown path: %w", err)
+		return 0, fmt.Errorf("resolve document path: %w", err)
 	}
 	relativePath, err := filepath.Rel(root, path)
 	if err != nil {
@@ -49,7 +49,15 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 	}
 	defer lock.Close()
 
-	doc, err := PrepareMarkdownFile(root, relativePath, signature)
+	var doc PreparedDocument
+	switch strings.ToLower(filepath.Ext(relativePath)) {
+	case ".pdf":
+		doc, err = PreparePDFFile(ctx, root, relativePath, signature)
+	case ".md", ".markdown":
+		doc, err = PrepareMarkdownFile(root, relativePath, signature)
+	default:
+		return 0, fmt.Errorf("unsupported document file: %q", relativePath)
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -75,7 +83,7 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 		return 0, err
 	}
 	defer client.Close()
-	if err := ensureMarkdownCollection(ctx, client, cfg, len(manifest.Files) == 0); err != nil {
+	if err := ensureDocumentCollection(ctx, client, cfg, len(manifest.Files) == 0); err != nil {
 		return 0, err
 	}
 	if missing {
@@ -99,7 +107,7 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 	if entry, ok := manifest.Files[doc.RelativePath]; ok && entry.ContentHash == doc.ContentHash {
 		return 0, nil
 	}
-	count, err := upsertMarkdownDocument(ctx, client, cfg, doc)
+	count, err := upsertDocument(ctx, client, cfg, doc)
 	if err != nil {
 		return 0, err
 	}
@@ -109,7 +117,7 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 		ChunkCount:     count,
 		IndexedAt:      time.Now().UTC(),
 	}
-	if err := publishMarkdownRevision(manifestPath, manifest, doc.RelativePath, entry, func(previous string) error {
+	if err := publishDocumentRevision(manifestPath, manifest, doc.RelativePath, entry, func(previous string) error {
 		return deleteDocumentRevisionPoints(ctx, client, cfg.QdrantCollection, doc.RelativePath, previous)
 	}); err != nil {
 		return 0, err
@@ -117,7 +125,7 @@ func IngestMarkdownFile(ctx context.Context, cfg *config.Config, filename, manif
 	return count, nil
 }
 
-func upsertMarkdownDocument(ctx context.Context, client *qdrant.Client, cfg *config.Config, doc PreparedDocument) (int, error) {
+func upsertDocument(ctx context.Context, client *qdrant.Client, cfg *config.Config, doc PreparedDocument) (int, error) {
 	gemini, err := NewGeminiClient(ctx, cfg)
 	if err != nil {
 		return 0, err
@@ -126,20 +134,24 @@ func upsertMarkdownDocument(ctx context.Context, client *qdrant.Client, cfg *con
 	for i, chunk := range doc.Chunks {
 		vector, err := EmbedDocument(ctx, gemini, cfg, chunk.Text)
 		if err != nil {
-			return 0, fmt.Errorf("embed %q lines %d-%d: %w",
-				doc.RelativePath, chunk.LineStart, chunk.LineEnd, err)
+			return 0, fmt.Errorf("embed %q chunk %d: %w", doc.RelativePath, i+1, err)
+		}
+		payload := map[string]any{
+			"text":        chunk.Text,
+			"source_path": chunk.SourcePath,
+			"revision":    doc.Revision,
+			"chunk_index": i,
+		}
+		if chunk.Page > 0 {
+			payload["page"] = chunk.Page
+		} else {
+			payload["line_start"] = chunk.LineStart
+			payload["line_end"] = chunk.LineEnd
 		}
 		points = append(points, &qdrant.PointStruct{
 			Id:      qdrant.NewIDUUID(chunk.PointID),
 			Vectors: qdrant.NewVectors(vector...),
-			Payload: qdrant.NewValueMap(map[string]any{
-				"text":        chunk.Text,
-				"source_path": chunk.SourcePath,
-				"line_start":  chunk.LineStart,
-				"line_end":    chunk.LineEnd,
-				"revision":    doc.Revision,
-				"chunk_index": i,
-			}),
+			Payload: qdrant.NewValueMap(payload),
 		})
 	}
 
@@ -157,7 +169,7 @@ func upsertMarkdownDocument(ctx context.Context, client *qdrant.Client, cfg *con
 	return len(points), nil
 }
 
-func ensureMarkdownCollection(ctx context.Context, client *qdrant.Client, cfg *config.Config, allowCreate bool) error {
+func ensureDocumentCollection(ctx context.Context, client *qdrant.Client, cfg *config.Config, allowCreate bool) error {
 	name := cfg.QdrantCollection
 	size := uint64(cfg.EmbeddingDimensions)
 
