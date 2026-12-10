@@ -1,0 +1,48 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/labstack/echo/v5"
+	"github.com/parinyadagon/document-rag-system/backend/internal/bootstrap"
+	"github.com/parinyadagon/document-rag-system/backend/internal/postgres"
+	"github.com/parinyadagon/document-rag-system/backend/migrations"
+)
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	cfg, err := bootstrap.LoadConfig()
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	db, err := postgres.Open(ctx, cfg.DatabaseURL())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	if err := migrations.Up(ctx, db.DB); err != nil {
+		return err
+	}
+
+	app := echo.New()
+	app.GET("/api/health", func(c *echo.Context) error {
+		return c.JSON(http.StatusOK, []string{})
+	})
+
+	log.Fatal(app.Start("127.0.0.1:8080"))
+
+	return nil
+}
