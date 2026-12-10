@@ -1,0 +1,22 @@
+# Local environment configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Uploaded documents
+/data/uploads/
+
+# Go build and test output
+/backend/api
+/backend/eval
+*.exe
+*.test
+coverage.out
+
+# Next.js dependencies and build output
+node_modules/
+.next/
+/web/out/
+*.tsbuildinfo
+/web/next-env.d.ts
