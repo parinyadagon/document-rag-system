@@ -1,11 +1,19 @@
 package httpapi
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v5"
 )
@@ -56,4 +64,94 @@ func RegisterTopicRoutes(app *echo.Echo, db *sqlx.DB) {
 
 		return c.JSON(http.StatusCreated, topic)
 	})
+
+	app.POST("/api/topics/:topic_id/documents", func(c *echo.Context) error {
+		ctx := c.Request().Context()
+		id, err := uuid.Parse(c.Param("topic_id"))
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "topic id is required")
+		}
+
+		var topic Topic
+		err = db.GetContext(ctx, &topic, `
+			SELECT id::text AS id, name, created_at
+			FROM topics
+			WHERE id = $1
+			`, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return echo.NewHTTPError(http.StatusNotFound, "topic not found")
+		}
+		if err != nil {
+			return fmt.Errorf("find topic: %w", err)
+		}
+
+		file, err := c.FormFile("file")
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "MD file required")
+		}
+		if !strings.EqualFold(filepath.Ext(file.Filename), ".md") {
+			return echo.NewHTTPError(http.StatusBadRequest, "file must be .md")
+		}
+
+		src, err := file.Open()
+		if err != nil {
+			return fmt.Errorf("open uploaded file: %w", err)
+		}
+		defer src.Close()
+
+		const maxMarkdownBytes = 1 << 20
+		content, err := io.ReadAll(io.LimitReader(src, maxMarkdownBytes+1))
+		if err != nil {
+			return fmt.Errorf("read uploaded file: %w", err)
+		}
+		if len(content) > maxMarkdownBytes {
+			return echo.NewHTTPError(http.StatusRequestEntityTooLarge, "file exceeds 1 MiB")
+		}
+		if !utf8.Valid(content) || strings.TrimSpace(string(content)) == "" {
+			return echo.NewHTTPError(http.StatusBadRequest, "file must contain UTF-8 text")
+		}
+
+		documentID := uuid.NewString()
+		storagePath := filepath.Join("..", "data", "uploads", documentID+".md")
+
+		_, err = db.ExecContext(ctx, `
+			INSERT INTO documents (id, topic_id, original_name, storage_path)
+			VALUES ($1, $2, $3, $4)
+		`, documentID, topic.ID, file.Filename, storagePath)
+		if err != nil {
+			return fmt.Errorf("create document: %w", err)
+		}
+
+		if err := saveMarkdown(storagePath, content); err != nil {
+			updateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+
+			_, statusErr := db.ExecContext(updateCtx, `
+				UPDATE documents
+				SET status = 'failed', updated_at = now()
+				WHERE id = $1
+			`, documentID)
+
+			return errors.Join(fmt.Errorf("save markdown: %w", err), statusErr)
+		}
+
+		return c.JSON(http.StatusOK, map[string]string{
+			"id":     documentID,
+			"status": "processing",
+		})
+	})
+}
+
+func saveMarkdown(path string, content []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o75); err != nil {
+		return err
+	}
+
+	tempPath := path + ".tmp"
+	defer os.Remove(tempPath)
+
+	if err := os.WriteFile(tempPath, content, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tempPath, path)
 }
