@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
 	"github.com/parinyadagon/document-rag-system/backend/internal/bootstrap"
+	"github.com/parinyadagon/document-rag-system/backend/internal/httpapi"
 	"github.com/parinyadagon/document-rag-system/backend/internal/postgres"
 	"github.com/parinyadagon/document-rag-system/backend/migrations"
 )
@@ -38,9 +40,14 @@ func run() error {
 	}
 
 	app := echo.New()
+	app.Use(middleware.RequestLogger())
+	app.Use(middleware.Recover())
+
 	app.GET("/api/health", func(c *echo.Context) error {
 		return c.JSON(http.StatusOK, []string{})
 	})
+
+	httpapi.RegisterTopicRoutes(app, db)
 
 	log.Fatal(app.Start("127.0.0.1:8080"))
 
