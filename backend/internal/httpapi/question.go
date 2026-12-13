@@ -9,6 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v5"
+	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
 
 	qd "github.com/qdrant/go-client/qdrant"
 )
@@ -18,20 +19,12 @@ type readyDocument struct {
 	OriginalName string `db:"original_name"`
 }
 
-type questionChunk struct {
-	ChunkID     string  `json:"chunk_id"`
-	DocumentID  string  `json:"document_id"`
-	FileName    string  `json:"file_name"`
-	HeadingPath string  `json:"heading_path"`
-	Text        string  `json:"text"`
-	Score       float32 `json:"score"`
-}
-
 func RegisterQuestionRoutes(
 	app *echo.Echo,
 	db *sqlx.DB,
 	embedQuestion func(context.Context, string) ([]float32, error),
 	searchChunks func(context.Context, []float32, []string) ([]*qd.ScoredPoint, error),
+	answer func(context.Context, string, []ai.EvidenceChunk) (ai.AnswerResponse, error),
 ) {
 	app.POST("/api/topics/:topic_id/questions", func(c *echo.Context) error {
 		ctx := c.Request().Context()
@@ -90,29 +83,34 @@ func RegisterQuestionRoutes(
 			return fmt.Errorf("search chunks: %w", err)
 		}
 
-		chunks := make([]questionChunk, 0, len(points))
+		chunks := make([]ai.EvidenceChunk, 0, len(points))
 		for _, point := range points {
 			payload := point.GetPayload()
 			documentID := payload["document_id"].GetStringValue()
-			filename, allowed := fileNames[documentID]
+			fileName, allowed := fileNames[documentID]
 			chunkID := point.GetId().GetUuid()
 			if !allowed || chunkID == "" {
 				return fmt.Errorf("invalid search result for topic %s", topicID)
 			}
 
-			chunks = append(chunks, questionChunk{
+			chunks = append(chunks, ai.EvidenceChunk{
 				ChunkID:     chunkID,
 				DocumentID:  documentID,
-				FileName:    filename,
+				FileName:    fileName,
 				HeadingPath: payload["heading_path"].GetStringValue(),
 				Text:        payload["text"].GetStringValue(),
-				Score:       point.GetScore(),
 			})
+		}
+
+		reply, err := answer(ctx, question, chunks)
+		if err != nil {
+			return fmt.Errorf("answer question: %w", err)
 		}
 
 		return c.JSON(http.StatusOK, map[string]any{
 			"topic_id": topicID.String(),
-			"chunks":   chunks,
+			"answers":  reply.Answers,
+			"missing":  reply.Missing,
 		})
 	})
 

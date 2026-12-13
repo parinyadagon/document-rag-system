@@ -63,7 +63,17 @@ func run() error {
 
 	httpapi.RegisterTopicRoutes(app, db)
 	httpapi.RegisterDocumentRoutes(app, db, embedder, vectorIndex)
-	httpapi.RegisterQuestionRoutes(app, db, embedder.EmbedQuestion, vectorIndex.SearchChunks)
+
+	answerer, err := ai.NewADKAnswerer(
+		ctx,
+		os.Getenv("GEMINI_API_KEY"),
+		os.Getenv("GEMINI_MODEL"),
+	)
+	if err != nil {
+		return err
+	}
+
+	httpapi.RegisterQuestionRoutes(app, db, embedder.EmbedQuestion, vectorIndex.SearchChunks, answerer.Answer)
 
 	log.Fatal(app.Start("127.0.0.1:8080"))
 
