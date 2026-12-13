@@ -114,3 +114,37 @@ func (i *Index) UpsertChunks(ctx context.Context, documentID string, chunks []ai
 
 	return nil
 }
+
+func (i *Index) SearchChunks(
+	ctx context.Context,
+	vector []float32,
+	documentIDs []string,
+) ([]*qd.ScoredPoint, error) {
+	if len(documentIDs) == 0 {
+		return nil, errors.New("no ready documents ot search")
+	}
+	if len(vector) != vectorSize {
+		return nil, fmt.Errorf(
+			"query vector has %d dimensions, want %d",
+			len(vector), vectorSize,
+		)
+	}
+
+	limit := uint64(5)
+	points, err := i.client.Query(ctx, &qd.QueryPoints{
+		CollectionName: collectionName,
+		Query:          qd.NewQuery(vector...),
+		Filter: &qd.Filter{
+			Must: []*qd.Condition{
+				qd.NewMatchKeywords("document_id", documentIDs...),
+			},
+		},
+		Limit:       &limit,
+		WithPayload: qd.NewWithPayload(true),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("search Qdrant chunks: %w", err)
+	}
+
+	return points, nil
+}

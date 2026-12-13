@@ -63,6 +63,7 @@ func run() error {
 
 	httpapi.RegisterTopicRoutes(app, db)
 	httpapi.RegisterDocumentRoutes(app, db, embedder, vectorIndex)
+	httpapi.RegisterQuestionRoutes(app, db, embedder.EmbedQuestion, vectorIndex.SearchChunks)
 
 	log.Fatal(app.Start("127.0.0.1:8080"))
 
