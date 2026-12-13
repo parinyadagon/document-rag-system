@@ -18,6 +18,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
 	"github.com/parinyadagon/document-rag-system/backend/internal/markdown"
+	"github.com/parinyadagon/document-rag-system/backend/internal/qdrant"
 )
 
 type Topic struct {
@@ -69,7 +70,7 @@ func RegisterTopicRoutes(app *echo.Echo, db *sqlx.DB) {
 
 }
 
-func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbedder) {
+func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbedder, vectorIndex *qdrant.Index) {
 	app.POST("/api/topics/:topic_id/documents", func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		id, err := uuid.Parse(c.Param("topic_id"))
@@ -149,9 +150,24 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 			return failDocument(err)
 		}
 
+		if err := vectorIndex.UpsertChunks(ctx, documentID, embedded); err != nil {
+			return failDocument(err)
+		}
+
+		var readyID string
+		err = db.GetContext(ctx, &readyID, `
+			UPDATE documents
+			SET status = 'ready', updated_at = now()
+			WHERE id = $1 AND status = 'processing'
+			RETURNING id::text
+		`, documentID)
+		if err != nil {
+			return failDocument(fmt.Errorf("mark document ready: %w", err))
+		}
+
 		return c.JSON(http.StatusOK, map[string]any{
-			"id":               documentID,
-			"status":           "processing",
+			"id":               readyID,
+			"status":           "ready",
 			"chunk_count":      len(chunks),
 			"embedding_count":  len(embedded),
 			"vector_dimension": len(embedded[0].Vector),

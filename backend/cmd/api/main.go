@@ -13,6 +13,7 @@ import (
 	"github.com/parinyadagon/document-rag-system/backend/internal/bootstrap"
 	"github.com/parinyadagon/document-rag-system/backend/internal/httpapi"
 	"github.com/parinyadagon/document-rag-system/backend/internal/postgres"
+	"github.com/parinyadagon/document-rag-system/backend/internal/qdrant"
 	"github.com/parinyadagon/document-rag-system/backend/migrations"
 )
 
@@ -54,8 +55,14 @@ func run() error {
 		return err
 	}
 
+	vectorIndex, err := qdrant.Open(ctx, "127.0.0.1", 6334)
+	if err != nil {
+		return err
+	}
+	defer vectorIndex.Close()
+
 	httpapi.RegisterTopicRoutes(app, db)
-	httpapi.RegisterDocumentRoutes(app, db, embedder)
+	httpapi.RegisterDocumentRoutes(app, db, embedder, vectorIndex)
 
 	log.Fatal(app.Start("127.0.0.1:8080"))
 
