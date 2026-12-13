@@ -16,6 +16,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v5"
+	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
+	"github.com/parinyadagon/document-rag-system/backend/internal/markdown"
 )
 
 type Topic struct {
@@ -65,6 +67,9 @@ func RegisterTopicRoutes(app *echo.Echo, db *sqlx.DB) {
 		return c.JSON(http.StatusCreated, topic)
 	})
 
+}
+
+func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbedder) {
 	app.POST("/api/topics/:topic_id/documents", func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		id, err := uuid.Parse(c.Param("topic_id"))
@@ -122,22 +127,34 @@ func RegisterTopicRoutes(app *echo.Echo, db *sqlx.DB) {
 			return fmt.Errorf("create document: %w", err)
 		}
 
-		if err := saveMarkdown(storagePath, content); err != nil {
+		failDocument := func(cause error) error {
 			updateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			defer cancel()
-
 			_, statusErr := db.ExecContext(updateCtx, `
 				UPDATE documents
 				SET status = 'failed', updated_at = now()
 				WHERE id = $1
 			`, documentID)
 
-			return errors.Join(fmt.Errorf("save markdown: %w", err), statusErr)
+			return errors.Join(cause, statusErr)
 		}
 
-		return c.JSON(http.StatusOK, map[string]string{
-			"id":     documentID,
-			"status": "processing",
+		if err := saveMarkdown(storagePath, content); err != nil {
+			return errors.Join(fmt.Errorf("save markdown: %w", err), err)
+		}
+
+		chunks := markdown.ChunkMarkdown(content, 1200)
+		embedded, err := embedder.EmbedChunk(ctx, chunks)
+		if err != nil {
+			return failDocument(err)
+		}
+
+		return c.JSON(http.StatusOK, map[string]any{
+			"id":               documentID,
+			"status":           "processing",
+			"chunk_count":      len(chunks),
+			"embedding_count":  len(embedded),
+			"vector_dimension": len(embedded[0].Vector),
 		})
 	})
 }

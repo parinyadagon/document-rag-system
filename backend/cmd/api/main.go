@@ -4,10 +4,12 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
+	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
 	"github.com/parinyadagon/document-rag-system/backend/internal/bootstrap"
 	"github.com/parinyadagon/document-rag-system/backend/internal/httpapi"
 	"github.com/parinyadagon/document-rag-system/backend/internal/postgres"
@@ -47,7 +49,13 @@ func run() error {
 		return c.JSON(http.StatusOK, []string{})
 	})
 
+	embedder, err := ai.NewGeminiEmbedder(ctx, os.Getenv("GEMINI_API_KEY"))
+	if err != nil {
+		return err
+	}
+
 	httpapi.RegisterTopicRoutes(app, db)
+	httpapi.RegisterDocumentRoutes(app, db, embedder)
 
 	log.Fatal(app.Start("127.0.0.1:8080"))
 
