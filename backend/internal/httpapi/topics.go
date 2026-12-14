@@ -173,6 +173,42 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 			"vector_dimension": len(embedded[0].Vector),
 		})
 	})
+
+	app.GET("/api/topics/:topic_id/documents", func(c *echo.Context) error {
+		ctx := c.Request().Context()
+
+		topicID, err := uuid.Parse(c.Param("topic_id"))
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid topic ID")
+		}
+
+		var exists bool
+		if err := db.GetContext(ctx, &exists, `
+			SELECT EXISTS (SELECT 1 FROM topics WHERE id = $1)
+		`, topicID); err != nil {
+			return fmt.Errorf("find topic: %w", err)
+		}
+		if !exists {
+			return echo.NewHTTPError(http.StatusNotFound, "topic not found")
+		}
+
+		documents := []struct {
+			ID           string `db:"id" json:"id"`
+			OriginalName string `db:"original_name" json:"original_name"`
+			Status       string `db:"status" json:"status"`
+		}{}
+
+		if err := db.SelectContext(ctx, &documents, `
+			SELECT id::text AS id, original_name, status
+			FROM documents
+			WHERE topic_id = $1
+			ORDER BY created_at DESC, id DESC
+		`, topicID); err != nil {
+			return fmt.Errorf("list documents: %w", err)
+		}
+
+		return c.JSON(http.StatusOK, documents)
+	})
 }
 
 func saveMarkdown(path string, content []byte) error {
