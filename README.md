@@ -83,7 +83,7 @@ Open [Document RAG System](http://localhost:3000). The [health endpoint](http://
 
 Press `Ctrl+C` in the Go and Next.js terminals. From the repository root, use `docker compose stop` to stop the databases and `docker compose start` to restart the same containers. Then restart Go and Next.js.
 
-> The current `compose.yml` mounts `rag_postgres` at `/var/lib/postgressql/data`, while PostgreSQL writes to `/var/lib/postgresql/data`. Back up the database before removing or recreating the container. A new container may lose access to the existing data.
+> PostgreSQL and Qdrant use Docker named volumes for persistent storage. Running `docker compose down -v` removes both volumes and their data.
 
 </details>
 

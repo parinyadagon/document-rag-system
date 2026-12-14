@@ -87,7 +87,7 @@ npm run dev
 
 กด `Ctrl+C` ในหน้าต่าง Go และ Next.js จากรากโปรเจกต์ใช้ `docker compose stop` เพื่อหยุดฐานข้อมูล และ `docker compose start` เพื่อเปิดคอนเทนเนอร์เดิม จากนั้นรัน Go และ Next.js อีกครั้ง
 
-> ใน `compose.yml` ปัจจุบัน volume `rag_postgres` ผูกกับ `/var/lib/postgressql/data` แต่ PostgreSQL เขียนที่ `/var/lib/postgresql/data` ควรสำรองฐานข้อมูลก่อนลบหรือสร้างคอนเทนเนอร์ใหม่ เพราะคอนเทนเนอร์ใหม่อาจไม่เห็นข้อมูลเดิม
+> PostgreSQL และ Qdrant เก็บข้อมูลใน Docker named volumes เพื่อให้ข้อมูลคงอยู่เมื่อสร้างคอนเทนเนอร์ใหม่ คำสั่ง `docker compose down -v` จะลบทั้งสอง volume พร้อมข้อมูลทั้งหมดในนั้น
 
 </details>
 
