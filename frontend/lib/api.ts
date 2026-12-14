@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const topicSchema = z.object({ id: z.string(), name: z.string() });
+const knowledgeBaseSchema = z.object({ id: z.string(), name: z.string() });
 
 const documentSchema = z.object({
   id: z.string(),
@@ -9,7 +9,7 @@ const documentSchema = z.object({
 });
 
 const replySchema = z.object({
-  topic_id: z.string(),
+  knowledge_base_id: z.string(),
   answers: z.array(
     z.object({
       text: z.string(),
@@ -51,33 +51,39 @@ function jsonPost(body: Record<string, string>): RequestInit {
   };
 }
 
-export const topicsUrl = "/api/topics";
-export const documentsUrl = (id: string) => `${topicsUrl}/${id}/documents`;
+export const knowledgeBasesUrl = "/api/knowledge-bases";
+export const documentsUrl = (id: string) => `${knowledgeBasesUrl}/${id}/documents`;
 
-export function getTopics() {
-  return request(topicsUrl, z.array(topicSchema));
+export function getKnowledgeBases() {
+  return request(knowledgeBasesUrl, z.array(knowledgeBaseSchema));
 }
 
-export function createTopic(name: string) {
-  return request(topicsUrl, topicSchema, jsonPost({ name }));
+export function createKnowledgeBase(name: string) {
+  return request(knowledgeBasesUrl, knowledgeBaseSchema, jsonPost({ name }));
 }
 
 export function getDocuments(url: string) {
   return request(url, z.array(documentSchema));
 }
 
-export async function uploadDocument(topicId: string, file: File) {
+export async function uploadDocument(knowledgeBaseId: string, file: File) {
   const body = new FormData();
   body.append("file", file);
-  const response = await fetch(documentsUrl(topicId), { method: "POST", body });
+  const response = await fetch(documentsUrl(knowledgeBaseId), { method: "POST", body });
   if (!response.ok) {
     if (response.status === 400) throw new Error("Check that the file contains text and uses UTF-8 encoding.");
     throw new Error(`Upload failed (HTTP ${response.status})`);
   }
 }
 
-export async function askQuestion(topicId: string, question: string) {
-  const reply = await request(`${topicsUrl}/${topicId}/questions`, replySchema, jsonPost({ question }));
-  if (reply.topic_id !== topicId) throw new Error("The answer belongs to a different topic.");
+export async function askQuestion(knowledgeBaseId: string, question: string) {
+  const reply = await request(
+    `${knowledgeBasesUrl}/${knowledgeBaseId}/questions`,
+    replySchema,
+    jsonPost({ question }),
+  );
+  if (reply.knowledge_base_id !== knowledgeBaseId) {
+    throw new Error("The answer belongs to a different knowledge base.");
+  }
   return reply;
 }

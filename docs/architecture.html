@@ -31,7 +31,7 @@
     <div class="diagram-container">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="architecture-title architecture-desc">
         <title id="architecture-title">Document RAG System architecture</title>
-        <desc id="architecture-desc">Next.js calls the Go API, which saves uploads locally, tracks document status in PostgreSQL, searches Qdrant, and uses Gemini for embeddings and answers.</desc>
+        <desc id="architecture-desc">Next.js calls the Go API, which saves uploads locally, tracks knowledge bases and document status in PostgreSQL, searches Qdrant, and uses Gemini for embeddings and answers.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#525252"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#171717"/></marker>
@@ -82,7 +82,7 @@
           <path aria-hidden="true" transform="translate(466 416)" d="M3 7a11 4 0 1 0 22 0a11 4 0 1 0 -22 0 M3 7v14a11 4 0 0 0 22 0V7 M3 14a11 4 0 0 0 22 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
           <text x="480" y="466" class="role">DOCUMENT METADATA</text>
           <text x="480" y="492" class="name">PostgreSQL</text>
-          <text x="480" y="514" class="detail">Topics and file status</text>
+          <text x="480" y="514" class="detail">Knowledge bases &amp; file status</text>
         </g>
         <g>
           <rect x="680" y="396" width="232" height="144" rx="8" fill="#ffffff" stroke="#737373" stroke-width="1.4"/>

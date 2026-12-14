@@ -2,7 +2,7 @@
 
 **English** · [ภาษาไทย](README.th.md)
 
-**Document RAG System** is a web application that answers questions about your Markdown documents using retrieval-augmented generation (RAG). It searches for relevant passages within a selected topic and uses Gemini to generate answers grounded in those passages.
+**Document RAG System** is a web application that answers questions about your Markdown documents using retrieval-augmented generation (RAG). It searches for relevant passages within a selected knowledge base and uses Gemini to generate answers grounded in those passages.
 
 Each answer includes citations to the source files and headings. When the retrieved evidence is insufficient, the system identifies which parts of the question remain unanswered.
 
@@ -16,20 +16,26 @@ Each answer includes citations to the source files and headings. When the retrie
 
 | Component | Role |
 | --- | --- |
-| Next.js | Lets users manage topics, upload documents, and ask questions. |
-| Go API (Echo) | Indexes documents, searches the selected topic, and checks citations. |
+| Next.js | Lets users manage knowledge bases, upload documents, and ask questions. |
+| Go API (Echo) | Indexes documents, searches the selected knowledge base, and checks citations. |
 | Gemini API | Embeds documents and questions and generates answers from retrieved passages. |
 | Local File Storage | Keeps the original Markdown files in `data/uploads/`. |
-| PostgreSQL | Stores topics, file names, and document status. |
+| PostgreSQL | Stores knowledge bases, file names, and document status. |
 | Qdrant | Stores passages and vectors for semantic search. |
 
 [How indexing and question answering work (in Thai)](ARCHITECTURE.md)
 
 ## Quick start
 
-**MVP scope.** The app runs locally in a single workspace without sign-in. Each upload request includes indexing. The browser keeps a separate chat history per topic until you refresh the page. Only the latest question goes to the API.
+**MVP scope.** The app runs locally in a single workspace without sign-in. Each upload request includes indexing. The browser keeps a separate chat history per knowledge base until you refresh the page. Only the latest question goes to the API.
 
 You’ll need Docker with Docker Compose, Go 1.27.1, Node.js 24 with npm, and a Gemini API key. The commands below use Bash on Linux. Open two terminals in the project root.
+
+**Upgrading an existing installation**
+
+New databases create `knowledge_bases` and `documents.knowledge_base_id` directly. If your database still has `topics` and `documents.topic_id`, back it up and migrate it separately before starting the API. Goose does not rerun previously applied migrations. Keep the existing document IDs so files and vectors remain linked.
+
+Update external clients from `/api/topics` to `/api/knowledge-bases` and from `topic_id` to `knowledge_base_id`. The old routes return 404.
 
 **1. Start the databases and prepare the configuration** in the first terminal.
 
@@ -83,7 +89,7 @@ Press `Ctrl+C` in the Go and Next.js terminals. From the repository root, use `d
 
 ## Demo
 
-Create a topic called **Team A Handbook** and select both files below for upload. The web app sends one request per file. Each file must be a nonempty UTF-8 `.md` file up to 1 MiB.
+Create a knowledge base called **Team A Handbook** and select both files below for upload. The web app sends one request per file. Each file must be a nonempty UTF-8 `.md` file up to 1 MiB.
 
 **`setup.md`**
 
@@ -109,25 +115,25 @@ When both files are ready, ask the following question.
 | Test command | Start Docker and run `go test ./...` from `backend/` | `testing.md` → Testing |
 | Release approver | The documents leave this unspecified. | Listed in `missing` |
 
-**Check topic isolation.** Create **Team B Handbook** and upload another `setup.md` that specifies a different Go version. Switch back to Team A and repeat the question. All citations should come from Team A.
+**Check that knowledge bases stay separate.** Create **Team B Handbook** and upload another `setup.md` that specifies a different Go version. Switch back to Team A and repeat the question. All citations should come from Team A.
 
 ## HTTP API
 
 <details>
 <summary>View all six endpoints and request formats</summary>
 
-Call Next.js at `http://localhost:3000` or Go directly at `http://127.0.0.1:8080`. Replace `:topic_id` with a UUID returned by the create or list topics endpoint.
+Call Next.js at `http://localhost:3000` or Go directly at `http://127.0.0.1:8080`. Replace `:knowledge_base_id` with a UUID returned by the API when you create or list knowledge bases.
 
 | Method | Path | Request or response |
 | --- | --- | --- |
 | GET | `/api/health` | Check API availability. |
-| GET | `/api/topics` | List topics, newest first. |
-| POST | `/api/topics` | Send `{"name":"Team A Handbook"}` to receive HTTP 201 and the created topic. |
-| GET | `/api/topics/:topic_id/documents` | List all documents with status `processing`, `ready`, or `failed`. |
-| POST | `/api/topics/:topic_id/documents` | Upload one file in the `file` field of a `multipart/form-data` request. Returns status and indexing counts. |
-| POST | `/api/topics/:topic_id/questions` | Send `{"question":"Which Go version does the team use?"}` to receive `topic_id`, `answers`, and `missing`. |
+| GET | `/api/knowledge-bases` | List knowledge bases, newest first. |
+| POST | `/api/knowledge-bases` | Send `{"name":"Team A Handbook"}` to receive HTTP 201 and the created knowledge base. |
+| GET | `/api/knowledge-bases/:knowledge_base_id/documents` | List all documents with status `processing`, `ready`, or `failed`. |
+| POST | `/api/knowledge-bases/:knowledge_base_id/documents` | Upload one file in the `file` field of a `multipart/form-data` request. Returns status and indexing counts. |
+| POST | `/api/knowledge-bases/:knowledge_base_id/questions` | Send `{"question":"Which Go version does the team use?"}` to receive `knowledge_base_id`, `answers`, and `missing`. |
 
-Each item in `answers` has `text` and `sources`. Each source includes `chunk_id`, `document_id`, `file_name`, and `heading_path`. If the topic has no ready documents, the API returns HTTP 409 with `topic_has_no_ready_documents`.
+Each item in `answers` has `text` and `sources`. Each source includes `chunk_id`, `document_id`, `file_name`, and `heading_path`. If the knowledge base has no ready documents, the API returns HTTP 409 with `knowledge_base_has_no_ready_documents`.
 
 </details>
 

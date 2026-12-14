@@ -10,7 +10,7 @@ type Props = {
   create: (name: string) => Promise<void>;
 };
 
-export function CreateTopicDialog({ open, onClose, create }: Props) {
+export function CreateKnowledgeBaseDialog({ open, onClose, create }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,14 +23,14 @@ export function CreateTopicDialog({ open, onClose, create }: Props) {
     event.preventDefault();
     if (saving) return;
     const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
-    if (!name) return setError("Enter a topic name.");
+    if (!name) return setError("Enter a knowledge base name.");
     setSaving(true);
     setError("");
     try {
       await create(name);
       close();
     } catch {
-      setError("Couldn’t create the topic. Please try again.");
+      setError("Couldn’t create the knowledge base. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -46,13 +46,13 @@ export function CreateTopicDialog({ open, onClose, create }: Props) {
       <DialogContent showCloseButton={!saving} aria-describedby={undefined}>
         <form className="flex flex-col gap-5" onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Create topic</DialogTitle>
+            <DialogTitle>Create knowledge base</DialogTitle>
           </DialogHeader>
           <FieldGroup>
             <Field data-invalid={!!error}>
-              <FieldLabel htmlFor="topic-name">Topic name</FieldLabel>
+              <FieldLabel htmlFor="knowledge-base-name">Knowledge base name</FieldLabel>
               <Input
-                id="topic-name"
+                id="knowledge-base-name"
                 name="name"
                 placeholder="e.g. Go basics"
                 required
@@ -67,7 +67,7 @@ export function CreateTopicDialog({ open, onClose, create }: Props) {
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Creating…" : "Create topic"}
+              {saving ? "Creating…" : "Create knowledge base"}
             </Button>
           </DialogFooter>
         </form>

@@ -5,10 +5,10 @@ import { ApiError, askQuestion } from "@/lib/api";
 type Chat = { messages: ThreadMessageLike[]; running: boolean };
 const emptyChat: Chat = { messages: [], running: false };
 
-export function useQuestions(topicId: string | undefined, ready: number, refreshFiles: () => void) {
+export function useQuestions(knowledgeBaseId: string | undefined, ready: number, refreshFiles: () => void) {
   const [chats, setChats] = useState<Record<string, Chat>>({});
   const inFlight = useRef(new Set<string>());
-  const chat = topicId ? (chats[topicId] ?? emptyChat) : emptyChat;
+  const chat = knowledgeBaseId ? (chats[knowledgeBaseId] ?? emptyChat) : emptyChat;
 
   function append(id: string, message: ThreadMessageLike) {
     setChats((previous) => ({
@@ -21,13 +21,13 @@ export function useQuestions(topicId: string | undefined, ready: number, refresh
   }
 
   async function send(question: string) {
-    if (!topicId || !ready || !question || inFlight.current.has(topicId)) return;
-    inFlight.current.add(topicId);
-    append(topicId, { id: generateId(), role: "user", content: question });
+    if (!knowledgeBaseId || !ready || !question || inFlight.current.has(knowledgeBaseId)) return;
+    inFlight.current.add(knowledgeBaseId);
+    append(knowledgeBaseId, { id: generateId(), role: "user", content: question });
     const id = generateId();
     try {
-      const reply = await askQuestion(topicId, question);
-      append(topicId, {
+      const reply = await askQuestion(knowledgeBaseId, question);
+      append(knowledgeBaseId, {
         id,
         role: "assistant",
         content: [...reply.answers.map((answer) => answer.text), ...reply.missing].join("\n\n"),
@@ -36,19 +36,21 @@ export function useQuestions(topicId: string | undefined, ready: number, refresh
     } catch (cause) {
       const unavailable = cause instanceof ApiError && cause.status === 409;
       if (unavailable) refreshFiles();
-      append(topicId, {
+      append(knowledgeBaseId, {
         id,
         role: "assistant",
-        content: unavailable ? "No files are ready to search in this topic yet." : "Couldn’t load the answer. Please ask again.",
+        content: unavailable
+          ? "No files are ready to search in this knowledge base yet."
+          : "Couldn’t load the answer. Please ask again.",
       });
     } finally {
-      inFlight.current.delete(topicId);
+      inFlight.current.delete(knowledgeBaseId);
     }
   }
 
   function reset() {
-    if (!topicId || inFlight.current.has(topicId)) return;
-    setChats((previous) => ({ ...previous, [topicId]: emptyChat }));
+    if (!knowledgeBaseId || inFlight.current.has(knowledgeBaseId)) return;
+    setChats((previous) => ({ ...previous, [knowledgeBaseId]: emptyChat }));
   }
 
   return { ...chat, send, reset };

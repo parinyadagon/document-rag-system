@@ -9,6 +9,9 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
+// Reserve version 003. Some databases recorded it before its changes were
+// folded into 001 and 002, so Goose would skip a new migration with that ID.
+//
 //go:embed *.sql
 var files embed.FS
 

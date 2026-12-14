@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v5"
 	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
@@ -26,12 +26,12 @@ func RegisterQuestionRoutes(
 	searchChunks func(context.Context, []float32, []string) ([]*qd.ScoredPoint, error),
 	answer func(context.Context, string, []ai.EvidenceChunk) (ai.AnswerResponse, error),
 ) {
-	app.POST("/api/topics/:topic_id/questions", func(c *echo.Context) error {
+	app.POST("/api/knowledge-bases/:knowledge_base_id/questions", func(c *echo.Context) error {
 		ctx := c.Request().Context()
 
-		topicID, err := uuid.Parse(c.Param("topic_id"))
+		knowledgeBaseID, err := uuid.Parse(c.Param("knowledge_base_id"))
 		if err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid topic ID")
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid knowledge base ID")
 		}
 
 		var input struct {
@@ -47,24 +47,24 @@ func RegisterQuestionRoutes(
 
 		var exists bool
 		if err := db.GetContext(ctx, &exists, `
-			SELECT EXISTS (SELECT 1 FROM topics WHERE id = $1)
-		`, topicID); err != nil {
-			return fmt.Errorf("find topic: %w", err)
+			SELECT EXISTS (SELECT 1 FROM knowledge_bases WHERE id = $1)
+		`, knowledgeBaseID); err != nil {
+			return fmt.Errorf("find knowledge base: %w", err)
 		}
 		if !exists {
-			return echo.NewHTTPError(http.StatusNotFound, "topic not found")
+			return echo.NewHTTPError(http.StatusNotFound, "knowledge base not found")
 		}
 
 		var documents []readyDocument
 		if err := db.SelectContext(ctx, &documents, `
 			SELECT id::text AS id, original_name
 			FROM documents
-			WHERE topic_id = $1 AND status = 'ready'
-		`, topicID); err != nil {
+			WHERE knowledge_base_id = $1 AND status = 'ready'
+		`, knowledgeBaseID); err != nil {
 			return fmt.Errorf("list ready documents: %w", err)
 		}
 		if len(documents) == 0 {
-			return echo.NewHTTPError(http.StatusConflict, "topic_has_no_ready_documents")
+			return echo.NewHTTPError(http.StatusConflict, "knowledge_base_has_no_ready_documents")
 		}
 
 		documentIDs := make([]string, 0, len(documents))
@@ -90,15 +90,17 @@ func RegisterQuestionRoutes(
 			fileName, allowed := fileNames[documentID]
 			chunkID := point.GetId().GetUuid()
 			if !allowed || chunkID == "" {
-				return fmt.Errorf("invalid search result for topic %s", topicID)
+				return fmt.Errorf("invalid search result for knowledge base %s", knowledgeBaseID)
 			}
 
 			chunks = append(chunks, ai.EvidenceChunk{
-				ChunkID:     chunkID,
-				DocumentID:  documentID,
-				FileName:    fileName,
-				HeadingPath: payload["heading_path"].GetStringValue(),
-				Text:        payload["text"].GetStringValue(),
+				ChunkSource: ai.ChunkSource{
+					ChunkID:     chunkID,
+					DocumentID:  documentID,
+					FileName:    fileName,
+					HeadingPath: payload["heading_path"].GetStringValue(),
+				},
+				Text: payload["text"].GetStringValue(),
 			})
 		}
 
@@ -108,9 +110,9 @@ func RegisterQuestionRoutes(
 		}
 
 		return c.JSON(http.StatusOK, map[string]any{
-			"topic_id": topicID.String(),
-			"answers":  reply.Answers,
-			"missing":  reply.Missing,
+			"knowledge_base_id": knowledgeBaseID.String(),
+			"answers":           reply.Answers,
+			"missing":           reply.Missing,
 		})
 	})
 

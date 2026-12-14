@@ -10,11 +10,11 @@ function validate(file: File) {
   if (file.size > 1024 * 1024) return "The file exceeds 1 MiB.";
 }
 
-export function useDocuments(topicId?: string) {
+export function useDocuments(knowledgeBaseId?: string) {
   const [uploads, setUploads] = useState<Record<string, UploadState>>({});
   const { mutate } = useSWRConfig();
-  const url = topicId ? documentsUrl(topicId) : null;
-  const batch = topicId ? uploads[topicId] : undefined;
+  const url = knowledgeBaseId ? documentsUrl(knowledgeBaseId) : null;
+  const batch = knowledgeBaseId ? uploads[knowledgeBaseId] : undefined;
   const uploading = !!batch?.pending.length;
   const {
     data = [],
@@ -30,12 +30,12 @@ export function useDocuments(topicId?: string) {
   const processing = uploading || data.some((file) => file.status === "processing");
 
   async function upload(files: File[]) {
-    if (!topicId || !url || uploading || !files.length) return;
+    if (!knowledgeBaseId || !url || uploading || !files.length) return;
     const errors: string[] = [];
     const names = files.map((file) => file.name);
     const progress = (index: number) => {
       const next = { pending: names.slice(index), errors: [...errors] };
-      setUploads((previous) => ({ ...previous, [topicId]: next }));
+      setUploads((previous) => ({ ...previous, [knowledgeBaseId]: next }));
     };
 
     progress(0);
@@ -47,13 +47,13 @@ export function useDocuments(topicId?: string) {
         continue;
       }
       try {
-        await uploadDocument(topicId, file);
+        await uploadDocument(knowledgeBaseId, file);
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : "Upload failed.";
         errors.push(`${file.name} · ${message}`);
       }
       progress(index + 1);
-      // Refresh the original topic even if the user switched during the upload.
+      // Refresh the original knowledge base even if the user switched during the upload.
       await mutate(url);
     }
   }

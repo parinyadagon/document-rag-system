@@ -61,7 +61,7 @@ func run() error {
 	}
 	defer vectorIndex.Close()
 
-	httpapi.RegisterTopicRoutes(app, db)
+	httpapi.RegisterKnowledgeBaseRoutes(app, db)
 	httpapi.RegisterDocumentRoutes(app, db, embedder, vectorIndex)
 
 	answerer, err := ai.NewADKAnswerer(

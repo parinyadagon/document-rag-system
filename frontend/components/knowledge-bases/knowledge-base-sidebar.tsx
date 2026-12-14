@@ -2,48 +2,48 @@ import { Folder, Layers, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { useTopics } from "@/hooks/use-topics";
+import type { useKnowledgeBases } from "@/hooks/use-knowledge-bases";
 import { APP_NAME } from "@/lib/app-name";
 
 type Props = {
-  state: ReturnType<typeof useTopics>;
+  state: ReturnType<typeof useKnowledgeBases>;
   onSelect: (id: string) => void;
   onCreate: () => void;
 };
 
-export function TopicSidebar({ state, onSelect, onCreate }: Props) {
+export function KnowledgeBaseSidebar({ state, onSelect, onCreate }: Props) {
   return (
-    <aside className="topics" aria-label="My topics">
+    <aside className="knowledge-bases" aria-label="Knowledge Bases">
       <div className="brand">
         <Layers />
         {APP_NAME}
       </div>
       <Button className="create" onClick={onCreate} disabled={state.isLoading}>
         <Plus data-icon="inline-start" />
-        Create topic
+        Create knowledge base
       </Button>
-      <h2 className="mb-1.5 px-4 text-xs font-medium text-muted-foreground">My topics</h2>
+      <h2 className="mb-1.5 px-4 text-xs font-medium text-muted-foreground">Knowledge Bases</h2>
       <nav className="flex min-h-0 flex-col gap-0.5 overflow-auto px-2 pb-4">
         {state.isLoading && <Skeleton className="h-9" />}
         {state.error && (
           <Alert variant="destructive">
-            <AlertDescription>Couldn’t load topics.</AlertDescription>
+            <AlertDescription>Couldn’t load knowledge bases.</AlertDescription>
             <Button variant="outline" onClick={state.reload}>
               Try again
             </Button>
           </Alert>
         )}
-        {state.topics.map((topic) => (
+        {state.knowledgeBases.map((knowledgeBase) => (
           <Button
-            key={topic.id}
+            key={knowledgeBase.id}
             variant="ghost"
-            className="topic"
-            aria-current={state.active?.id === topic.id}
-            title={topic.name}
-            onClick={() => onSelect(topic.id)}
+            className="knowledge-base"
+            aria-current={state.active?.id === knowledgeBase.id}
+            title={knowledgeBase.name}
+            onClick={() => onSelect(knowledgeBase.id)}
           >
             <Folder data-icon="inline-start" />
-            <span className="truncate">{topic.name}</span>
+            <span className="truncate">{knowledgeBase.name}</span>
           </Button>
         ))}
       </nav>

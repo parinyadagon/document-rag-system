@@ -1,7 +1,7 @@
 -- +goose Up
 CREATE TABLE documents (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    topic_id UUID NOT NULL REFERENCES topics(id),
+    knowledge_base_id UUID NOT NULL REFERENCES knowledge_bases(id),
     original_name TEXT NOT NULL,
     storage_path TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'processing'

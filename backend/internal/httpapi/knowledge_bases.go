@@ -21,28 +21,28 @@ import (
 	"github.com/parinyadagon/document-rag-system/backend/internal/qdrant"
 )
 
-type Topic struct {
+type KnowledgeBase struct {
 	ID        string    `db:"id" json:"id"`
 	Name      string    `db:"name" json:"name"`
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 }
 
-func RegisterTopicRoutes(app *echo.Echo, db *sqlx.DB) {
-	app.GET("/api/topics", func(c *echo.Context) error {
-		topics := []Topic{}
-		err := db.SelectContext(c.Request().Context(), &topics, `
+func RegisterKnowledgeBaseRoutes(app *echo.Echo, db *sqlx.DB) {
+	app.GET("/api/knowledge-bases", func(c *echo.Context) error {
+		knowledgeBases := []KnowledgeBase{}
+		err := db.SelectContext(c.Request().Context(), &knowledgeBases, `
 			SELECT id::text AS id, name, created_at
-			FROM topics
+			FROM knowledge_bases
 			ORDER BY created_at DESC, id DESC
 		`)
 		if err != nil {
-			return fmt.Errorf("list topics: %w", err)
+			return fmt.Errorf("list knowledge bases: %w", err)
 		}
 
-		return c.JSON(http.StatusOK, topics)
+		return c.JSON(http.StatusOK, knowledgeBases)
 	})
 
-	app.POST("/api/topics", func(c *echo.Context) error {
+	app.POST("/api/knowledge-bases", func(c *echo.Context) error {
 		var input struct {
 			Name string `json:"name"`
 		}
@@ -55,40 +55,40 @@ func RegisterTopicRoutes(app *echo.Echo, db *sqlx.DB) {
 			return echo.NewHTTPError(http.StatusBadRequest, "name is required")
 		}
 
-		var topic Topic
-		err := db.GetContext(c.Request().Context(), &topic, `
-			INSERT INTO topics (name)
+		var knowledgeBase KnowledgeBase
+		err := db.GetContext(c.Request().Context(), &knowledgeBase, `
+			INSERT INTO knowledge_bases (name)
 			VALUES ($1)
 			RETURNING id::text AS id, name, created_at
 		`, name)
 		if err != nil {
-			return fmt.Errorf("create topic: %w", err)
+			return fmt.Errorf("create knowledge base: %w", err)
 		}
 
-		return c.JSON(http.StatusCreated, topic)
+		return c.JSON(http.StatusCreated, knowledgeBase)
 	})
 
 }
 
 func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbedder, vectorIndex *qdrant.Index) {
-	app.POST("/api/topics/:topic_id/documents", func(c *echo.Context) error {
+	app.POST("/api/knowledge-bases/:knowledge_base_id/documents", func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		id, err := uuid.Parse(c.Param("topic_id"))
+		id, err := uuid.Parse(c.Param("knowledge_base_id"))
 		if err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, "topic id is required")
+			return echo.NewHTTPError(http.StatusBadRequest, "knowledge base ID is required")
 		}
 
-		var topic Topic
-		err = db.GetContext(ctx, &topic, `
+		var knowledgeBase KnowledgeBase
+		err = db.GetContext(ctx, &knowledgeBase, `
 			SELECT id::text AS id, name, created_at
-			FROM topics
+			FROM knowledge_bases
 			WHERE id = $1
 			`, id)
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "topic not found")
+			return echo.NewHTTPError(http.StatusNotFound, "knowledge base not found")
 		}
 		if err != nil {
-			return fmt.Errorf("find topic: %w", err)
+			return fmt.Errorf("find knowledge base: %w", err)
 		}
 
 		file, err := c.FormFile("file")
@@ -121,9 +121,9 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 		storagePath := filepath.Join("..", "data", "uploads", documentID+".md")
 
 		_, err = db.ExecContext(ctx, `
-			INSERT INTO documents (id, topic_id, original_name, storage_path)
+			INSERT INTO documents (id, knowledge_base_id, original_name, storage_path)
 			VALUES ($1, $2, $3, $4)
-		`, documentID, topic.ID, file.Filename, storagePath)
+		`, documentID, knowledgeBase.ID, file.Filename, storagePath)
 		if err != nil {
 			return fmt.Errorf("create document: %w", err)
 		}
@@ -174,22 +174,22 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 		})
 	})
 
-	app.GET("/api/topics/:topic_id/documents", func(c *echo.Context) error {
+	app.GET("/api/knowledge-bases/:knowledge_base_id/documents", func(c *echo.Context) error {
 		ctx := c.Request().Context()
 
-		topicID, err := uuid.Parse(c.Param("topic_id"))
+		knowledgeBaseID, err := uuid.Parse(c.Param("knowledge_base_id"))
 		if err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid topic ID")
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid knowledge base ID")
 		}
 
 		var exists bool
 		if err := db.GetContext(ctx, &exists, `
-			SELECT EXISTS (SELECT 1 FROM topics WHERE id = $1)
-		`, topicID); err != nil {
-			return fmt.Errorf("find topic: %w", err)
+			SELECT EXISTS (SELECT 1 FROM knowledge_bases WHERE id = $1)
+		`, knowledgeBaseID); err != nil {
+			return fmt.Errorf("find knowledge base: %w", err)
 		}
 		if !exists {
-			return echo.NewHTTPError(http.StatusNotFound, "topic not found")
+			return echo.NewHTTPError(http.StatusNotFound, "knowledge base not found")
 		}
 
 		documents := []struct {
@@ -201,9 +201,9 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 		if err := db.SelectContext(ctx, &documents, `
 			SELECT id::text AS id, original_name, status
 			FROM documents
-			WHERE topic_id = $1
+			WHERE knowledge_base_id = $1
 			ORDER BY created_at DESC, id DESC
-		`, topicID); err != nil {
+		`, knowledgeBaseID); err != nil {
 			return fmt.Errorf("list documents: %w", err)
 		}
 

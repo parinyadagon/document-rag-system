@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: "Choose a topic and get answers with citations from your Markdown files.",
+  description: "Choose a knowledge base and get answers with citations from your Markdown files.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

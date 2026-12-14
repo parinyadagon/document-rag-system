@@ -108,7 +108,7 @@ func (a *ADKAnswerer) Answer(
 ) (AnswerResponse, error) {
 	result := AnswerResponse{Answers: []AnswerPart{}, Missing: []string{}}
 	if len(chunks) == 0 {
-		result.Missing = append(result.Missing, "No evidence was found for this question in the selected topic.")
+		result.Missing = append(result.Missing, "No evidence was found for this question in the selected knowledge base.")
 		return result, nil
 	}
 

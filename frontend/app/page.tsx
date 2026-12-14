@@ -4,21 +4,21 @@ import { useRef, useState } from "react";
 import { Files, Folder, Menu, SquarePen } from "lucide-react";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { DocumentPanel } from "@/components/documents/document-panel";
-import { CreateTopicDialog } from "@/components/topics/create-topic-dialog";
-import { TopicSidebar } from "@/components/topics/topic-sidebar";
+import { CreateKnowledgeBaseDialog } from "@/components/knowledge-bases/create-knowledge-base-dialog";
+import { KnowledgeBaseSidebar } from "@/components/knowledge-bases/knowledge-base-sidebar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { useTopics } from "@/hooks/use-topics";
+import { useKnowledgeBases } from "@/hooks/use-knowledge-bases";
 import { useDocuments } from "@/hooks/use-documents";
 import { useQuestions } from "@/hooks/use-questions";
 import { APP_NAME } from "@/lib/app-name";
 
 export default function Home() {
-  const topics = useTopics();
-  const topicId = topics.active?.id;
-  const files = useDocuments(topicId);
-  const chat = useQuestions(topicId, files.ready, files.reload);
-  const [panel, setPanel] = useState<"topics" | "files" | null>(null);
+  const knowledgeBases = useKnowledgeBases();
+  const knowledgeBaseId = knowledgeBases.active?.id;
+  const files = useDocuments(knowledgeBaseId);
+  const chat = useQuestions(knowledgeBaseId, files.ready, files.reload);
+  const [panel, setPanel] = useState<"knowledge-bases" | "files" | null>(null);
   const [creating, setCreating] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -32,16 +32,18 @@ export default function Home() {
   }
 
   const sidebar = (
-    <TopicSidebar
-      state={topics}
+    <KnowledgeBaseSidebar
+      state={knowledgeBases}
       onCreate={openCreate}
       onSelect={(id) => {
-        topics.select(id);
+        knowledgeBases.select(id);
         setPanel(null);
       }}
     />
   );
-  const documents = <DocumentPanel files={files} hasTopic={!!topicId} onUpload={chooseFiles} />;
+  const documents = (
+    <DocumentPanel files={files} hasKnowledgeBase={!!knowledgeBaseId} onUpload={chooseFiles} />
+  );
 
   return (
     <div className="workspace">
@@ -52,13 +54,13 @@ export default function Home() {
             className="mobile"
             variant="ghost"
             size="icon-lg"
-            aria-label="Topics"
-            onClick={() => setPanel("topics")}
+            aria-label="Knowledge Bases"
+            onClick={() => setPanel("knowledge-bases")}
           >
             <Menu />
           </Button>
           <Folder />
-          <h1 className="truncate">{topics.active?.name ?? APP_NAME}</h1>
+          <h1 className="truncate">{knowledgeBases.active?.name ?? APP_NAME}</h1>
           <Button
             variant="outline"
             size="icon-lg"
@@ -81,15 +83,15 @@ export default function Home() {
           </Button>
         </header>
         <ChatPanel
-          key={topicId}
+          key={knowledgeBaseId}
           chat={chat}
           ready={files.ready}
-          hasTopic={!!topicId}
+          hasKnowledgeBase={!!knowledgeBaseId}
           processing={files.processing}
-          loading={topics.isLoading || files.isLoading}
-          error={!!(files.error || (!topicId && topics.error))}
-          onRetry={topicId ? files.reload : topics.reload}
-          onStart={topicId ? chooseFiles : openCreate}
+          loading={knowledgeBases.isLoading || files.isLoading}
+          error={!!(files.error || (!knowledgeBaseId && knowledgeBases.error))}
+          onRetry={knowledgeBaseId ? files.reload : knowledgeBases.reload}
+          onStart={knowledgeBaseId ? chooseFiles : openCreate}
         />
       </main>
       <div className="rail">{documents}</div>
@@ -101,13 +103,19 @@ export default function Home() {
         }}
       >
         {panel && (
-          <SheetContent side={panel === "topics" ? "left" : "right"} aria-describedby={undefined}>
-            <SheetTitle className="sr-only">{panel === "topics" ? "Topics" : "Documents"}</SheetTitle>
-            {panel === "topics" ? sidebar : documents}
+          <SheetContent side={panel === "knowledge-bases" ? "left" : "right"} aria-describedby={undefined}>
+            <SheetTitle className="sr-only">
+              {panel === "knowledge-bases" ? "Knowledge Bases" : "Documents"}
+            </SheetTitle>
+            {panel === "knowledge-bases" ? sidebar : documents}
           </SheetContent>
         )}
       </Sheet>
-      <CreateTopicDialog open={creating} onClose={() => setCreating(false)} create={topics.create} />
+      <CreateKnowledgeBaseDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        create={knowledgeBases.create}
+      />
       <input
         type="file"
         hidden

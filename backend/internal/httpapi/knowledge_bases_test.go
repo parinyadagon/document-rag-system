@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v5"
 	"github.com/parinyadagon/document-rag-system/backend/internal/postgres"
 	"github.com/parinyadagon/document-rag-system/backend/migrations"
@@ -14,7 +15,8 @@ import (
 	pgcontainer "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
-func TestCreateThenListTopic(t *testing.T) {
+func testDatabase(t *testing.T) *sqlx.DB {
+	t.Helper()
 	ctx := t.Context()
 
 	container, err := pgcontainer.Run(ctx, "postgres:17",
@@ -25,7 +27,7 @@ func TestCreateThenListTopic(t *testing.T) {
 	)
 	testcontainers.CleanupContainer(t, container)
 	if err != nil {
-		t.Fatalf("start PostgresSQL: %v", err)
+		t.Fatalf("start PostgreSQL: %v", err)
 	}
 
 	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
@@ -37,17 +39,21 @@ func TestCreateThenListTopic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
+	return db
+}
 
-	if err := migrations.Up(ctx, db.DB); err != nil {
+func TestCreateThenListKnowledgeBase(t *testing.T) {
+	db := testDatabase(t)
+	if err := migrations.Up(t.Context(), db.DB); err != nil {
 		t.Fatal(err)
 	}
 
 	app := echo.New()
-	RegisterTopicRoutes(app, db)
+	RegisterKnowledgeBaseRoutes(app, db)
 
 	postReq := httptest.NewRequest(
-		http.MethodPost, "/api/topics", strings.NewReader(`{"name": " คู่มือ API "}`),
+		http.MethodPost, "/api/knowledge-bases", strings.NewReader(`{"name": " คู่มือ API "}`),
 	)
 	postReq.Header.Set("Content-Type", "application/json")
 	postRes := httptest.NewRecorder()
@@ -56,27 +62,27 @@ func TestCreateThenListTopic(t *testing.T) {
 	if postRes.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d, want 201, body = %s", postRes.Code, postRes.Body)
 	}
-	var created Topic
+	var created KnowledgeBase
 	if err := json.Unmarshal(postRes.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
 	if created.ID == "" || created.Name != "คู่มือ API" {
-		t.Fatalf("unexpected topic: %v+v", created)
+		t.Fatalf("unexpected knowledge base: %+v", created)
 	}
 
-	getReq := httptest.NewRequest(http.MethodGet, "/api/topics", nil)
+	getReq := httptest.NewRequest(http.MethodGet, "/api/knowledge-bases", nil)
 	getRes := httptest.NewRecorder()
 	app.ServeHTTP(getRes, getReq)
 
 	if getRes.Code != http.StatusOK {
 		t.Fatalf("GET status = %d, want 200, body = %s", getRes.Code, getRes.Body)
 	}
-	var topics []Topic
-	if err := json.Unmarshal(getRes.Body.Bytes(), &topics); err != nil {
+	var knowledgeBases []KnowledgeBase
+	if err := json.Unmarshal(getRes.Body.Bytes(), &knowledgeBases); err != nil {
 		t.Fatal(err)
 	}
-	if len(topics) != 1 || topics[0].ID != created.ID || topics[0].Name != created.Name {
-		t.Fatalf("GET topics = %+v, want only %+v", topics, created)
+	if len(knowledgeBases) != 1 || knowledgeBases[0].ID != created.ID || knowledgeBases[0].Name != created.Name {
+		t.Fatalf("GET knowledge bases = %+v, want only %+v", knowledgeBases, created)
 	}
 
 }

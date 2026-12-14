@@ -31,14 +31,14 @@ function FileRow({ name, status }: { name: string; status: keyof typeof statuses
 
 type Props = {
   files: ReturnType<typeof useDocuments>;
-  hasTopic: boolean;
+  hasKnowledgeBase: boolean;
   onUpload: () => void;
 };
 
-export function DocumentPanel({ files, hasTopic, onUpload }: Props) {
+export function DocumentPanel({ files, hasKnowledgeBase, onUpload }: Props) {
   const { data, batch, uploading, isLoading, isValidating, reload } = files;
   return (
-    <aside className="documents" aria-label="Topic documents">
+    <aside className="documents" aria-label="Knowledge base documents">
       <div className="document-heading">
         <h2>Documents</h2>
         <Badge variant="secondary">{data.length}</Badge>
@@ -49,12 +49,12 @@ export function DocumentPanel({ files, hasTopic, onUpload }: Props) {
           aria-label="Refresh documents"
           title="Refresh documents"
           onClick={reload}
-          disabled={!hasTopic || isValidating || uploading}
+          disabled={!hasKnowledgeBase || isValidating || uploading}
         >
           <RefreshCw className={isValidating ? "animate-spin" : ""} />
         </Button>
       </div>
-      <Button className="upload" variant="outline" disabled={!hasTopic || uploading} onClick={onUpload}>
+      <Button className="upload" variant="outline" disabled={!hasKnowledgeBase || uploading} onClick={onUpload}>
         <CloudUpload />
         {uploading ? "Uploading…" : "Upload files"}
         <span>.md · Up to 1 MiB per file</span>

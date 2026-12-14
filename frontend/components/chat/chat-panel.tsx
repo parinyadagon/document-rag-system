@@ -33,21 +33,23 @@ type Props = {
   chat: ReturnType<typeof useQuestions>;
   ready: number;
   loading: boolean;
-  hasTopic: boolean;
+  hasKnowledgeBase: boolean;
   processing: boolean;
   error: boolean;
   onRetry: () => void;
   onStart: () => void;
 };
 
-function Welcome({ ready, loading, hasTopic, processing, error, onRetry, onStart }: Props) {
+function Welcome({ ready, loading, hasKnowledgeBase, processing, error, onRetry, onStart }: Props) {
   if (loading) return <Skeleton className="m-auto h-40 w-2/3" />;
 
   let title = "What would you like to know?";
-  let description = `Get answers from ${ready} ${ready === 1 ? "file" : "files"} in this topic.`;
+  let description = `Get answers from ${ready} ${ready === 1 ? "file" : "files"} in this knowledge base.`;
   if (!ready) {
-    title = hasTopic ? "Upload a file to get started" : "Create your first topic";
-    description = hasTopic ? "Choose Markdown files (.md) from your computer." : "Name your topic, then add the files you want to search.";
+    title = hasKnowledgeBase ? "Upload a file to get started" : "Create your first knowledge base";
+    description = hasKnowledgeBase
+      ? "Choose Markdown files (.md) from your computer."
+      : "Name your knowledge base, then add the files you want to search.";
     if (processing) {
       title = "Preparing your files";
       description = "You can ask questions as soon as a file is ready.";
@@ -84,8 +86,8 @@ function Welcome({ ready, loading, hasTopic, processing, error, onRetry, onStart
       ) : (
         !processing && (
           <Button size="lg" onClick={onStart}>
-            {hasTopic ? <CloudUpload data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-            {hasTopic ? "Upload files" : "Create topic"}
+            {hasKnowledgeBase ? <CloudUpload data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+            {hasKnowledgeBase ? "Upload files" : "Create knowledge base"}
           </Button>
         )
       )}
@@ -133,7 +135,7 @@ export function ChatPanel(props: Props) {
               minRows={1}
               maxRows={6}
               disabled={!ready}
-              placeholder={ready ? "Ask about this topic…" : "Waiting for a file to be ready…"}
+              placeholder={ready ? "Ask about your documents…" : "Waiting for a file to be ready…"}
             />
             <div className="flex items-center justify-between gap-3">
               <span className="scope">
