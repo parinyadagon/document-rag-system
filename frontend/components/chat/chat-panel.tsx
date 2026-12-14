@@ -24,9 +24,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { useQuestions } from "@/hooks/use-questions";
 
 const suggestions = [
-  { label: "สรุปเนื้อหาสำคัญ", icon: FileText },
-  { label: "อธิบายแนวคิดหลัก", icon: Lightbulb },
-  { label: "มีตัวอย่างอะไรบ้าง", icon: CodeXml },
+  { label: "Summarize the key points", icon: FileText },
+  { label: "Explain the main concepts", icon: Lightbulb },
+  { label: "What examples are there?", icon: CodeXml },
 ];
 
 type Props = {
@@ -43,18 +43,18 @@ type Props = {
 function Welcome({ ready, loading, hasTopic, processing, error, onRetry, onStart }: Props) {
   if (loading) return <Skeleton className="m-auto h-40 w-2/3" />;
 
-  let title = "อยากรู้อะไรจากเอกสาร?";
-  let description = `ค้นหาคำตอบจาก ${ready} ไฟล์ในเรื่องนี้`;
+  let title = "What would you like to know?";
+  let description = `Get answers from ${ready} ${ready === 1 ? "file" : "files"} in this topic.`;
   if (!ready) {
-    title = hasTopic ? "เพิ่มเอกสารเพื่อเริ่มถาม" : "สร้างเรื่องแรกของคุณ";
-    description = hasTopic ? "เลือกไฟล์ Markdown (.md) จากเครื่องของคุณ" : "ตั้งชื่อเรื่อง แล้วเพิ่มเอกสารที่ต้องการค้น";
+    title = hasTopic ? "Upload a file to get started" : "Create your first topic";
+    description = hasTopic ? "Choose Markdown files (.md) from your computer." : "Name your topic, then add the files you want to search.";
     if (processing) {
-      title = "กำลังเตรียมเอกสาร";
-      description = "เริ่มถามได้ทันทีที่มีไฟล์พร้อมค้น";
+      title = "Preparing your files";
+      description = "You can ask questions as soon as a file is ready.";
     }
     if (error) {
-      title = "โหลดข้อมูลไม่สำเร็จ";
-      description = "ตรวจสอบการเชื่อมต่อกับเซิร์ฟเวอร์แล้วลองอีกครั้ง";
+      title = "Couldn’t load your workspace";
+      description = "Check your connection and try again.";
     }
   }
 
@@ -80,12 +80,12 @@ function Welcome({ ready, loading, hasTopic, processing, error, onRetry, onStart
           ))}
         </div>
       ) : error ? (
-        <Button onClick={onRetry}>ลองอีกครั้ง</Button>
+        <Button onClick={onRetry}>Try again</Button>
       ) : (
         !processing && (
           <Button size="lg" onClick={onStart}>
             {hasTopic ? <CloudUpload data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-            {hasTopic ? "อัปโหลดไฟล์" : "สร้างเรื่อง"}
+            {hasTopic ? "Upload files" : "Create topic"}
           </Button>
         )
       )}
@@ -129,19 +129,19 @@ export function ChatPanel(props: Props) {
         <div className="composer-wrap">
           <ComposerPrimitive.Root className="composer">
             <ComposerPrimitive.Input
-              aria-label="คำถาม"
+              aria-label="Question"
               minRows={1}
               maxRows={6}
               disabled={!ready}
-              placeholder={ready ? "ถามเกี่ยวกับเรื่องนี้…" : "รอไฟล์พร้อมค้น…"}
+              placeholder={ready ? "Ask about this topic…" : "Waiting for a file to be ready…"}
             />
             <div className="flex items-center justify-between gap-3">
               <span className="scope">
                 <Layers />
-                {ready} ไฟล์พร้อมค้น
+                {ready} {ready === 1 ? "file" : "files"} ready
               </span>
               <ComposerPrimitive.Send asChild>
-                <Button className="send" size="icon-lg" aria-label="ส่งคำถาม">
+                <Button className="send" size="icon-lg" aria-label="Send question">
                   <ArrowUp />
                 </Button>
               </ComposerPrimitive.Send>

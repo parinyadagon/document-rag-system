@@ -52,7 +52,7 @@ export default function Home() {
             className="mobile"
             variant="ghost"
             size="icon-lg"
-            aria-label="รายการเรื่อง"
+            aria-label="Topics"
             onClick={() => setPanel("topics")}
           >
             <Menu />
@@ -63,8 +63,8 @@ export default function Home() {
             variant="outline"
             size="icon-lg"
             className="new-chat ml-auto"
-            title="เริ่มบทสนทนาใหม่"
-            aria-label="เริ่มบทสนทนาใหม่"
+            title="New chat"
+            aria-label="New chat"
             disabled={!chat.messages.length || chat.running}
             onClick={chat.reset}
           >
@@ -74,7 +74,7 @@ export default function Home() {
             className="mobile"
             variant="ghost"
             size="icon-lg"
-            aria-label="เอกสาร"
+            aria-label="Documents"
             onClick={() => setPanel("files")}
           >
             <Files />
@@ -102,7 +102,7 @@ export default function Home() {
       >
         {panel && (
           <SheetContent side={panel === "topics" ? "left" : "right"} aria-describedby={undefined}>
-            <SheetTitle className="sr-only">{panel === "topics" ? "รายการเรื่อง" : "เอกสาร"}</SheetTitle>
+            <SheetTitle className="sr-only">{panel === "topics" ? "Topics" : "Documents"}</SheetTitle>
             {panel === "topics" ? sidebar : documents}
           </SheetContent>
         )}

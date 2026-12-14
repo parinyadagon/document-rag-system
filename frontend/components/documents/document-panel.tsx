@@ -7,10 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { useDocuments } from "@/hooks/use-documents";
 
 const statuses = {
-  processing: "กำลังประมวลผล",
-  ready: "พร้อมค้น",
-  failed: "ประมวลผลไม่สำเร็จ",
-  queued: "รออัปโหลด",
+  processing: "Processing",
+  ready: "Ready",
+  failed: "Processing failed",
+  queued: "Queued",
 };
 
 function FileRow({ name, status }: { name: string; status: keyof typeof statuses }) {
@@ -38,16 +38,16 @@ type Props = {
 export function DocumentPanel({ files, hasTopic, onUpload }: Props) {
   const { data, batch, uploading, isLoading, isValidating, reload } = files;
   return (
-    <aside className="documents" aria-label="เอกสารในเรื่อง">
+    <aside className="documents" aria-label="Topic documents">
       <div className="document-heading">
-        <h2>เอกสาร</h2>
+        <h2>Documents</h2>
         <Badge variant="secondary">{data.length}</Badge>
         <Button
           variant="ghost"
           size="icon-lg"
           className="ml-auto"
-          aria-label="โหลดรายการเอกสารใหม่"
-          title="โหลดรายการเอกสารใหม่"
+          aria-label="Refresh documents"
+          title="Refresh documents"
           onClick={reload}
           disabled={!hasTopic || isValidating || uploading}
         >
@@ -56,13 +56,13 @@ export function DocumentPanel({ files, hasTopic, onUpload }: Props) {
       </div>
       <Button className="upload" variant="outline" disabled={!hasTopic || uploading} onClick={onUpload}>
         <CloudUpload />
-        {uploading ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์"}
-        <span>.md · สูงสุด 1 MiB ต่อไฟล์</span>
+        {uploading ? "Uploading…" : "Upload files"}
+        <span>.md · Up to 1 MiB per file</span>
       </Button>
       <div className="flex flex-col gap-2 px-px py-3" aria-live="polite">
         {files.error && (
           <Alert variant="destructive">
-            <AlertDescription>โหลดเอกสารไม่สำเร็จ ลองกดโหลดรายการใหม่</AlertDescription>
+            <AlertDescription>Couldn’t load documents. Refresh the list to try again.</AlertDescription>
           </Alert>
         )}
         {batch?.errors.map((error, index) => (

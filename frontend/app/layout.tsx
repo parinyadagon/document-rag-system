@@ -5,12 +5,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: "เลือกเรื่องและค้นหาคำตอบพร้อมแหล่งอ้างอิงจากไฟล์ Markdown",
+  description: "Choose a topic and get answers with citations from your Markdown files.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="th">
+    <html lang="en">
       <body className="antialiased">{children}</body>
     </html>
   );

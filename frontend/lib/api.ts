@@ -39,7 +39,7 @@ async function request<T>(url: string, schema: z.ZodType<T>, init?: RequestInit)
   const response = await fetch(url, init);
   if (!response.ok) throw new ApiError(response.status);
   const parsed = schema.safeParse(await response.json());
-  if (!parsed.success) throw new Error("รูปแบบข้อมูลจาก API ไม่ถูกต้อง");
+  if (!parsed.success) throw new Error("Unexpected API response format.");
   return parsed.data;
 }
 
@@ -71,13 +71,13 @@ export async function uploadDocument(topicId: string, file: File) {
   body.append("file", file);
   const response = await fetch(documentsUrl(topicId), { method: "POST", body });
   if (!response.ok) {
-    if (response.status === 400) throw new Error("ตรวจสอบเนื้อหาและการเข้ารหัส UTF-8");
-    throw new Error(`อัปโหลดไม่สำเร็จ (HTTP ${response.status})`);
+    if (response.status === 400) throw new Error("Check that the file contains text and uses UTF-8 encoding.");
+    throw new Error(`Upload failed (HTTP ${response.status})`);
   }
 }
 
 export async function askQuestion(topicId: string, question: string) {
   const reply = await request(`${topicsUrl}/${topicId}/questions`, replySchema, jsonPost({ question }));
-  if (reply.topic_id !== topicId) throw new Error("คำตอบไม่ตรงกับเรื่องที่เลือก");
+  if (reply.topic_id !== topicId) throw new Error("The answer belongs to a different topic.");
   return reply;
 }

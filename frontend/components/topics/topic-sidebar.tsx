@@ -13,23 +13,23 @@ type Props = {
 
 export function TopicSidebar({ state, onSelect, onCreate }: Props) {
   return (
-    <aside className="topics" aria-label="เรื่องของฉัน">
+    <aside className="topics" aria-label="My topics">
       <div className="brand">
         <Layers />
         {APP_NAME}
       </div>
       <Button className="create" onClick={onCreate} disabled={state.isLoading}>
         <Plus data-icon="inline-start" />
-        สร้างเรื่อง
+        Create topic
       </Button>
-      <h2 className="mb-1.5 px-4 text-xs font-medium text-muted-foreground">เรื่องของฉัน</h2>
+      <h2 className="mb-1.5 px-4 text-xs font-medium text-muted-foreground">My topics</h2>
       <nav className="flex min-h-0 flex-col gap-0.5 overflow-auto px-2 pb-4">
         {state.isLoading && <Skeleton className="h-9" />}
         {state.error && (
           <Alert variant="destructive">
-            <AlertDescription>โหลดเรื่องไม่สำเร็จ</AlertDescription>
+            <AlertDescription>Couldn’t load topics.</AlertDescription>
             <Button variant="outline" onClick={state.reload}>
-              ลองอีกครั้ง
+              Try again
             </Button>
           </Alert>
         )}

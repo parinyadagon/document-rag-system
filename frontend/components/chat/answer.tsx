@@ -15,7 +15,7 @@ export function Answer() {
         role="status"
       >
         <LoaderCircle className="size-4 animate-spin" />
-        กำลังค้นคำตอบจากเอกสาร…
+        Searching your documents…
       </MessagePrimitive.Root>
     );
   }
@@ -36,13 +36,13 @@ export function Answer() {
       {reply?.answers.map((part, index) => (
         <div key={index} className="mb-3">
           <p className="whitespace-pre-wrap">{part.text}</p>
-          <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="แหล่งอ้างอิง">
+          <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Sources">
             {part.sources.map((source, i) => (
               <li className="source" key={`${source.chunk_id}-${i}`}>
                 <FileText />
                 <span>{source.file_name}</span>
                 <ChevronRight />
-                <strong>{source.heading_path || "ไม่มีหัวข้อ"}</strong>
+                <strong>{source.heading_path || "No heading"}</strong>
               </li>
             ))}
           </ul>
@@ -50,7 +50,7 @@ export function Answer() {
       ))}
       {reply && reply.missing.length > 0 && (
         <Alert>
-          <AlertTitle>ข้อมูลที่ยังไม่พบในเอกสาร</AlertTitle>
+          <AlertTitle>Not found in the documents</AlertTitle>
           <AlertDescription>
             {reply.missing.map((item, index) => (
               <p key={index}>{item}</p>

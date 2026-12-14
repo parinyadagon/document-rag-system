@@ -39,7 +39,7 @@ export function useQuestions(topicId: string | undefined, ready: number, refresh
       append(topicId, {
         id,
         role: "assistant",
-        content: unavailable ? "เรื่องนี้ยังไม่มีไฟล์พร้อมค้น" : "โหลดคำตอบไม่สำเร็จ กรุณาลองส่งคำถามอีกครั้ง",
+        content: unavailable ? "No files are ready to search in this topic yet." : "Couldn’t load the answer. Please ask again.",
       });
     } finally {
       inFlight.current.delete(topicId);

@@ -23,14 +23,14 @@ export function CreateTopicDialog({ open, onClose, create }: Props) {
     event.preventDefault();
     if (saving) return;
     const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
-    if (!name) return setError("กรุณากรอกชื่อเรื่อง");
+    if (!name) return setError("Enter a topic name.");
     setSaving(true);
     setError("");
     try {
       await create(name);
       close();
     } catch {
-      setError("สร้างเรื่องไม่สำเร็จ กรุณาลองอีกครั้ง");
+      setError("Couldn’t create the topic. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -46,15 +46,15 @@ export function CreateTopicDialog({ open, onClose, create }: Props) {
       <DialogContent showCloseButton={!saving} aria-describedby={undefined}>
         <form className="flex flex-col gap-5" onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>สร้างเรื่อง</DialogTitle>
+            <DialogTitle>Create topic</DialogTitle>
           </DialogHeader>
           <FieldGroup>
             <Field data-invalid={!!error}>
-              <FieldLabel htmlFor="topic-name">ชื่อเรื่อง</FieldLabel>
+              <FieldLabel htmlFor="topic-name">Topic name</FieldLabel>
               <Input
                 id="topic-name"
                 name="name"
-                placeholder="เช่น Go เบื้องต้น"
+                placeholder="e.g. Go basics"
                 required
                 disabled={saving}
                 aria-invalid={!!error}
@@ -64,10 +64,10 @@ export function CreateTopicDialog({ open, onClose, create }: Props) {
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close} disabled={saving}>
-              ยกเลิก
+              Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "กำลังสร้าง…" : "สร้างเรื่อง"}
+              {saving ? "Creating…" : "Create topic"}
             </Button>
           </DialogFooter>
         </form>

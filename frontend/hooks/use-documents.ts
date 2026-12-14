@@ -5,9 +5,9 @@ import { documentsUrl, getDocuments, uploadDocument } from "@/lib/api";
 type UploadState = { pending: string[]; errors: string[] };
 
 function validate(file: File) {
-  if (!/\.md$/i.test(file.name)) return "รองรับเฉพาะไฟล์ .md";
-  if (!file.size) return "ไฟล์ว่าง";
-  if (file.size > 1024 * 1024) return "ไฟล์ใหญ่เกิน 1 MiB";
+  if (!/\.md$/i.test(file.name)) return "Only .md files are supported.";
+  if (!file.size) return "The file is empty.";
+  if (file.size > 1024 * 1024) return "The file exceeds 1 MiB.";
 }
 
 export function useDocuments(topicId?: string) {
@@ -49,7 +49,7 @@ export function useDocuments(topicId?: string) {
       try {
         await uploadDocument(topicId, file);
       } catch (cause) {
-        const message = cause instanceof Error ? cause.message : "อัปโหลดไม่สำเร็จ";
+        const message = cause instanceof Error ? cause.message : "Upload failed.";
         errors.push(`${file.name} · ${message}`);
       }
       progress(index + 1);
