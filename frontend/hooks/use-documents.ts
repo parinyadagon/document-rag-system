@@ -1,0 +1,75 @@
+import { useState } from "react";
+import useSWR, { useSWRConfig } from "swr";
+import { documentsUrl, getDocuments, uploadDocument } from "@/lib/api";
+
+type UploadState = { pending: string[]; errors: string[] };
+
+function validate(file: File) {
+  if (!/\.md$/i.test(file.name)) return "รองรับเฉพาะไฟล์ .md";
+  if (!file.size) return "ไฟล์ว่าง";
+  if (file.size > 1024 * 1024) return "ไฟล์ใหญ่เกิน 1 MiB";
+}
+
+export function useDocuments(topicId?: string) {
+  const [uploads, setUploads] = useState<Record<string, UploadState>>({});
+  const { mutate } = useSWRConfig();
+  const url = topicId ? documentsUrl(topicId) : null;
+  const batch = topicId ? uploads[topicId] : undefined;
+  const uploading = !!batch?.pending.length;
+  const {
+    data = [],
+    isLoading,
+    isValidating,
+    error,
+  } = useSWR(url, getDocuments, {
+    revalidateOnFocus: false,
+    refreshInterval: (files) =>
+      !uploading && files?.some((file) => file.status === "processing") ? 5000 : 0,
+  });
+  const ready = data.filter((file) => file.status === "ready").length;
+  const processing = uploading || data.some((file) => file.status === "processing");
+
+  async function upload(files: File[]) {
+    if (!topicId || !url || uploading || !files.length) return;
+    const errors: string[] = [];
+    const names = files.map((file) => file.name);
+    const progress = (index: number) => {
+      const next = { pending: names.slice(index), errors: [...errors] };
+      setUploads((previous) => ({ ...previous, [topicId]: next }));
+    };
+
+    progress(0);
+    for (const [index, file] of files.entries()) {
+      const reason = validate(file);
+      if (reason) {
+        errors.push(`${file.name} · ${reason}`);
+        progress(index + 1);
+        continue;
+      }
+      try {
+        await uploadDocument(topicId, file);
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : "อัปโหลดไม่สำเร็จ";
+        errors.push(`${file.name} · ${message}`);
+      }
+      progress(index + 1);
+      // Refresh the original topic even if the user switched during the upload.
+      await mutate(url);
+    }
+  }
+
+  return {
+    data,
+    ready,
+    upload,
+    uploading,
+    processing,
+    batch,
+    error,
+    isLoading,
+    isValidating,
+    reload: () => {
+      if (url) void mutate(url);
+    },
+  };
+}
