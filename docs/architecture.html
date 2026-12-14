@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document RAG System architecture</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap">
+  <style>
+    /* Light theme from frontend/app/globals.css. */
+    body { margin: 0; color: #0a0a0a; background: #fff; font-family: 'Noto Sans Thai', sans-serif; }
+    main { max-width: 960px; margin: 32px auto; }
+    h1 { margin: 0 24px 16px; font-size: 28px; line-height: 1.25; font-weight: 700; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 960px; }
+    text { text-anchor: middle; fill: currentColor; }
+    .role { fill: #737373; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; }
+    .name { font-size: 18px; font-weight: 700; }
+    .detail { fill: #525252; font-size: 14px; font-weight: 400; }
+    .backend { color: #fafafa; }
+    .backend .name { font-size: 22px; }
+    .backend .role, .backend .detail { fill: #e5e5e5; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Document RAG System architecture</h1>
+    <div class="diagram-container">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="architecture-title architecture-desc">
+        <title id="architecture-title">Document RAG System architecture</title>
+        <desc id="architecture-desc">Next.js calls the Go API, which saves uploads locally, tracks document status in PostgreSQL, searches Qdrant, and uses Gemini for embeddings and answers.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#525252"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#171717"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0a0a0a"/></marker>
+        </defs>
+        <rect width="960" height="600" fill="#ffffff"/>
+        <rect x="24" y="336" width="912" height="232" rx="8" fill="#fafafa" stroke="#e5e5e5"/>
+        <text x="96" y="368" class="role" style="fill:#525252">DATA STORAGE</text>
+
+        <g fill="none" stroke-width="1.8">
+          <path d="M280 144 H358" stroke="#171717" marker-end="url(#arrow-accent)"/>
+          <path d="M600 144 H678" stroke="#0a0a0a" marker-end="url(#arrow-link)"/>
+          <path d="M420 240 V280 Q420 288 412 288 H172 Q164 288 164 296 V394" stroke="#525252" marker-end="url(#arrow)"/>
+          <path d="M480 240 V394" stroke="#525252" marker-end="url(#arrow)"/>
+          <path d="M540 240 V280 Q540 288 548 288 H788 Q796 288 796 296 V394" stroke="#525252" marker-end="url(#arrow)"/>
+        </g>
+
+        <g>
+          <rect x="48" y="68" width="232" height="152" rx="8" fill="#ffffff" stroke="#737373" stroke-width="1.4"/>
+          <path aria-hidden="true" transform="translate(150 92)" d="M2 4h24v19H2z M2 10h24 M7 7h.5 M11 7h.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+          <text x="164" y="142" class="role">WEB INTERFACE</text>
+          <text x="164" y="168" class="name">Next.js</text>
+          <text x="164" y="190" class="detail">assistant-ui</text>
+        </g>
+        <g class="backend">
+          <rect x="360" y="48" width="240" height="192" rx="8" fill="#171717" stroke="#171717" stroke-width="1.4"/>
+          <path aria-hidden="true" transform="translate(466 92)" d="M2 3h24v9H2z M2 16h24v9H2z M7 7.5h1 M7 20.5h1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+          <text x="480" y="142" class="role">ECHO</text>
+          <text x="480" y="168" class="name">Go API</text>
+          <text x="480" y="190" class="detail">Indexing and retrieval</text>
+        </g>
+        <g class="remote">
+          <rect x="680" y="68" width="232" height="152" rx="8" fill="#ffffff" stroke="#737373" stroke-width="1.4" stroke-dasharray="6 4"/>
+          <path aria-hidden="true" transform="translate(782 92)" d="M14 1Q15 12 26 14Q15 15 14 27Q13 15 2 14Q13 12 14 1Z M23 1v6 M20 4h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+          <text x="796" y="142" class="role">EXTERNAL SERVICE</text>
+          <text x="796" y="168" class="name">Gemini API</text>
+          <text x="796" y="190" class="detail">Embeddings and answers</text>
+        </g>
+        <g>
+          <rect x="48" y="396" width="232" height="144" rx="8" fill="#ffffff" stroke="#737373" stroke-width="1.4"/>
+          <path aria-hidden="true" transform="translate(150 416)" d="M2 5h10l3 4h11v15H2Z M2 13h24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+          <text x="164" y="466" class="role">ORIGINAL MARKDOWN</text>
+          <text x="164" y="492" class="name">Local File Storage</text>
+          <text x="164" y="514" class="detail">data/uploads/</text>
+        </g>
+        <g>
+          <rect x="364" y="396" width="232" height="144" rx="8" fill="#ffffff" stroke="#737373" stroke-width="1.4"/>
+          <path aria-hidden="true" transform="translate(466 416)" d="M3 7a11 4 0 1 0 22 0a11 4 0 1 0 -22 0 M3 7v14a11 4 0 0 0 22 0V7 M3 14a11 4 0 0 0 22 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+          <text x="480" y="466" class="role">DOCUMENT METADATA</text>
+          <text x="480" y="492" class="name">PostgreSQL</text>
+          <text x="480" y="514" class="detail">Topics and file status</text>
+        </g>
+        <g>
+          <rect x="680" y="396" width="232" height="144" rx="8" fill="#ffffff" stroke="#737373" stroke-width="1.4"/>
+          <path aria-hidden="true" transform="translate(782 416)" d="M3 8l11 -5 11 5 -11 5Z M3 14l11 5 11 -5 M3 20l11 5 11 -5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+          <text x="796" y="466" class="role">VECTOR SEARCH</text>
+          <text x="796" y="492" class="name">Qdrant</text>
+          <text x="796" y="514" class="detail">Chunks and embeddings</text>
+        </g>
+      </svg>
+    </div>
+  </main>
+</body>
+</html>
