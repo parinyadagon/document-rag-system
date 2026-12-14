@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    proxyTimeout: 300_000,
+  },
   turbopack: {
     rules: {
       "*.css": {
