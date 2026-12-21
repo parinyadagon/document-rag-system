@@ -1,0 +1,65 @@
+[
+  {
+    "id": "Q01",
+    "knowledge_base": "team-a",
+    "question": "ทีมเราใช้ Go เวอร์ชันไหนสำหรับพัฒนา API?",
+    "expected_sources": [
+      { "file_name": "setup.md", "heading_path": "การติดตั้ง" }
+    ],
+    "expected_facts": ["ทีม A ใช้ Go 1.27.1"],
+    "expected_missing": []
+  },
+  {
+    "id": "Q02",
+    "knowledge_base": "team-a",
+    "question": "ถ้าจะรันเฉพาะ Unit Test ต้องใช้คำสั่งอะไรจากโฟลเดอร์ไหน?",
+    "expected_sources": [
+      { "file_name": "testing.md", "heading_path": "การทดสอบ > การทดสอบหน่วย" }
+    ],
+    "expected_facts": ["ใช้คำสั่ง go test -short ./...", "รันจากโฟลเดอร์ backend/"],
+    "expected_missing": []
+  },
+  {
+    "id": "Q03",
+    "knowledge_base": "team-a",
+    "question": "ต้องติดตั้ง Go เวอร์ชันไหน และก่อนเปิด Pull Request ต้องรันเทสต์ทั้งชุดอย่างไร?",
+    "expected_sources": [
+      { "file_name": "setup.md", "heading_path": "การติดตั้ง" },
+      { "file_name": "testing.md", "heading_path": "การทดสอบ > การทดสอบทั้งชุด" }
+    ],
+    "expected_facts": [
+      "ทีม A ใช้ Go 1.27.1",
+      "เปิด Docker ก่อนรันเทสต์",
+      "รัน go test ./... จากโฟลเดอร์ backend/"
+    ],
+    "expected_missing": []
+  },
+  {
+    "id": "Q04",
+    "knowledge_base": "team-a",
+    "question": "ทีมเราใช้ Go เวอร์ชันไหน และใครเป็นผู้อนุมัติการ Deploy ขึ้น Production?",
+    "expected_sources": [
+      { "file_name": "setup.md", "heading_path": "การติดตั้ง" }
+    ],
+    "expected_facts": ["ทีม A ใช้ Go 1.27.1"],
+    "expected_missing": ["ผู้อนุมัติการ Deploy ขึ้น Production ของทีม A"]
+  },
+  {
+    "id": "Q05",
+    "knowledge_base": "team-a",
+    "question": "พนักงานมีสิทธิลาพักร้อนปีละกี่วัน?",
+    "expected_sources": [],
+    "expected_facts": [],
+    "expected_missing": ["จำนวนวันลาพักร้อนต่อปี"]
+  },
+  {
+    "id": "Q06",
+    "knowledge_base": "team-b",
+    "question": "ทีมเราใช้ Go เวอร์ชันไหนสำหรับพัฒนา API?",
+    "expected_sources": [
+      { "file_name": "setup.md", "heading_path": "การติดตั้ง" }
+    ],
+    "expected_facts": ["ทีม B ใช้ Go 1.26.4"],
+    "expected_missing": []
+  }
+]

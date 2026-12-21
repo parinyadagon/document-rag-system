@@ -10,6 +10,8 @@
 # Go build and test output
 /backend/api
 /backend/eval
+!/backend/eval/
+/backend/eval/results.json
 *.exe
 *.test
 coverage.out
