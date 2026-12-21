@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	embeddingModel = "gemini-embedding-2"
+	EmbeddingModel = "gemini-embedding-2"
 	embeddingSize  = 768
 )
 
@@ -91,7 +91,7 @@ func (e *GeminiEmbedder) embedText(
 
 	response, err := e.client.Models.EmbedContent(
 		ctx,
-		embeddingModel,
+		EmbeddingModel,
 		[]*genai.Content{content},
 		&genai.EmbedContentConfig{OutputDimensionality: &dimensions},
 	)
