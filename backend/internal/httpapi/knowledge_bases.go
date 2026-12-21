@@ -140,13 +140,16 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 		}
 
 		if err := saveMarkdown(storagePath, content); err != nil {
-			return errors.Join(fmt.Errorf("save markdown: %w", err), err)
+			return failDocument(fmt.Errorf("save markdown: %w", err))
 		}
 
 		chunks := markdown.ChunkMarkdown(content, markdown.MaxChunkRunes)
 		embedded, err := embedder.EmbedChunk(ctx, chunks)
 		if err != nil {
 			return failDocument(err)
+		}
+		if len(embedded) == 0 || len(embedded) != len(chunks) {
+			return failDocument(fmt.Errorf("received %d embeddings for %d chunks", len(embedded), len(chunks)))
 		}
 
 		if err := vectorIndex.UpsertChunks(ctx, documentID, embedded); err != nil {
