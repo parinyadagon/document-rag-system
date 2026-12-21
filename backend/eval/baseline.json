@@ -1,0 +1,525 @@
+{
+  "embedding_model": "gemini-embedding-2",
+  "answer_model": "gemini-3.6-flash",
+  "top_k": 5,
+  "max_chunk_runes": 1200,
+  "total": 6,
+  "results": [
+    {
+      "id": "Q01",
+      "knowledge_base": "team-a",
+      "question": "ทีมเราใช้ Go เวอร์ชันไหนสำหรับพัฒนา API?",
+      "expected_sources": [
+        {
+          "file_name": "setup.md",
+          "heading_path": "การติดตั้ง"
+        }
+      ],
+      "expected_facts": [
+        "ทีม A ใช้ Go 1.27.1"
+      ],
+      "expected_missing": [],
+      "knowledge_base_id": "f75f1a5e-0be4-4818-8649-450cb5a2ff8a",
+      "latency_ms": 3761,
+      "actual": {
+        "retrieved_chunks": [
+          {
+            "chunk_id": "ab2f8353-9ffe-5f49-8e8b-94f270d4d992",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง",
+            "text": "# การติดตั้ง\n\nทีม A ใช้ Go 1.27.1 สำหรับพัฒนา API ก่อนเริ่มงานให้รัน `go version` เพื่อตรวจสอบเวอร์ชันบนเครื่อง"
+          },
+          {
+            "chunk_id": "69122351-28de-5a87-a589-af437cd032c2",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การเปิดบริการ",
+            "text": "## การเปิดบริการ\n\nรัน `go run ./cmd/api` จากโฟลเดอร์ `backend/` แล้วเปิด `http://localhost:8080/api/health` เพื่อตรวจสอบว่าบริการพร้อมรับคำขอ"
+          },
+          {
+            "chunk_id": "16d1a5d5-80d1-58a3-bc34-1bbcab0f348f",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบหน่วย",
+            "text": "## การทดสอบหน่วย\n\nเมื่อต้องการรันเฉพาะ Unit Test จากโฟลเดอร์ `backend/` ให้ใช้ `go test -short ./...` ทีม A กำหนดให้ชุดทดสอบที่ต้องเชื่อมต่อฐานข้อมูลข้ามการทำงานในโหมดนี้"
+          },
+          {
+            "chunk_id": "295f7503-4683-5f5a-97a5-f32225a9d0be",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบทั้งชุด",
+            "text": "## การทดสอบทั้งชุด\n\nก่อนเปิด Pull Request ให้เปิด Docker แล้วรัน `go test ./...` จากโฟลเดอร์ `backend/` เพื่อทดสอบทุกแพ็กเกจ รวมถึงการทำงานร่วมกับฐานข้อมูล"
+          },
+          {
+            "chunk_id": "b5babf5d-4609-56eb-9b12-cef49dd21d34",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การวัดความครอบคลุม",
+            "text": "## การวัดความครอบคลุม\n\nรัน `go test -coverprofile=coverage.out ./...` แล้วใช้ `go tool cover -html=coverage.out` เพื่อดูว่าบรรทัดใดของโปรแกรมยังไม่มีเทสต์ครอบคลุม"
+          }
+        ],
+        "answers": [
+          {
+            "text": "ทีม A ใช้ Go เวอร์ชัน 1.27.1 สำหรับพัฒนา API",
+            "sources": [
+              {
+                "chunk_id": "ab2f8353-9ffe-5f49-8e8b-94f270d4d992",
+                "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+                "file_name": "setup.md",
+                "heading_path": "การติดตั้ง"
+              }
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "comparison": {
+        "expected_but_not_retrieved": [],
+        "expected_but_not_cited": [],
+        "unexpected_citations": [],
+        "missing_presence_matches": true,
+        "missing_handling_matches": true,
+        "retrieval_leak": false,
+        "citation_leak": false
+      }
+    },
+    {
+      "id": "Q02",
+      "knowledge_base": "team-a",
+      "question": "ถ้าจะรันเฉพาะ Unit Test ต้องใช้คำสั่งอะไรจากโฟลเดอร์ไหน?",
+      "expected_sources": [
+        {
+          "file_name": "testing.md",
+          "heading_path": "การทดสอบ \u003e การทดสอบหน่วย"
+        }
+      ],
+      "expected_facts": [
+        "ใช้คำสั่ง go test -short ./...",
+        "รันจากโฟลเดอร์ backend/"
+      ],
+      "expected_missing": [],
+      "knowledge_base_id": "f75f1a5e-0be4-4818-8649-450cb5a2ff8a",
+      "latency_ms": 3536,
+      "actual": {
+        "retrieved_chunks": [
+          {
+            "chunk_id": "16d1a5d5-80d1-58a3-bc34-1bbcab0f348f",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบหน่วย",
+            "text": "## การทดสอบหน่วย\n\nเมื่อต้องการรันเฉพาะ Unit Test จากโฟลเดอร์ `backend/` ให้ใช้ `go test -short ./...` ทีม A กำหนดให้ชุดทดสอบที่ต้องเชื่อมต่อฐานข้อมูลข้ามการทำงานในโหมดนี้"
+          },
+          {
+            "chunk_id": "0fd15dfd-0923-5fb0-b45c-d61963e213c3",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ",
+            "text": "# การทดสอบ\n\nทีม A แยกการทดสอบระหว่างพัฒนาออกจากการทดสอบทั้งชุดก่อนส่งงาน ให้รันคำสั่งทดสอบจากโฟลเดอร์ `backend/` เสมอ"
+          },
+          {
+            "chunk_id": "295f7503-4683-5f5a-97a5-f32225a9d0be",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบทั้งชุด",
+            "text": "## การทดสอบทั้งชุด\n\nก่อนเปิด Pull Request ให้เปิด Docker แล้วรัน `go test ./...` จากโฟลเดอร์ `backend/` เพื่อทดสอบทุกแพ็กเกจ รวมถึงการทำงานร่วมกับฐานข้อมูล"
+          },
+          {
+            "chunk_id": "b5babf5d-4609-56eb-9b12-cef49dd21d34",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การวัดความครอบคลุม",
+            "text": "## การวัดความครอบคลุม\n\nรัน `go test -coverprofile=coverage.out ./...` แล้วใช้ `go tool cover -html=coverage.out` เพื่อดูว่าบรรทัดใดของโปรแกรมยังไม่มีเทสต์ครอบคลุม"
+          },
+          {
+            "chunk_id": "99b4ddaf-c02a-544a-95f9-e8b6195146dd",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การเปิดฐานข้อมูล",
+            "text": "## การเปิดฐานข้อมูล\n\nจากโฟลเดอร์หลักของโปรเจกต์ รัน `docker compose up -d postgres` ฐานข้อมูลสำหรับพัฒนาเปิดรับการเชื่อมต่อที่ `localhost:5433`"
+          }
+        ],
+        "answers": [
+          {
+            "text": "หากต้องการรันเฉพาะ Unit Test ให้ใช้คำสั่ง `go test -short ./...` จากโฟลเดอร์ `backend/`",
+            "sources": [
+              {
+                "chunk_id": "16d1a5d5-80d1-58a3-bc34-1bbcab0f348f",
+                "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+                "file_name": "testing.md",
+                "heading_path": "การทดสอบ \u003e การทดสอบหน่วย"
+              }
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "comparison": {
+        "expected_but_not_retrieved": [],
+        "expected_but_not_cited": [],
+        "unexpected_citations": [],
+        "missing_presence_matches": true,
+        "missing_handling_matches": true,
+        "retrieval_leak": false,
+        "citation_leak": false
+      }
+    },
+    {
+      "id": "Q03",
+      "knowledge_base": "team-a",
+      "question": "ต้องติดตั้ง Go เวอร์ชันไหน และก่อนเปิด Pull Request ต้องรันเทสต์ทั้งชุดอย่างไร?",
+      "expected_sources": [
+        {
+          "file_name": "setup.md",
+          "heading_path": "การติดตั้ง"
+        },
+        {
+          "file_name": "testing.md",
+          "heading_path": "การทดสอบ \u003e การทดสอบทั้งชุด"
+        }
+      ],
+      "expected_facts": [
+        "ทีม A ใช้ Go 1.27.1",
+        "เปิด Docker ก่อนรันเทสต์",
+        "รัน go test ./... จากโฟลเดอร์ backend/"
+      ],
+      "expected_missing": [],
+      "knowledge_base_id": "f75f1a5e-0be4-4818-8649-450cb5a2ff8a",
+      "latency_ms": 5974,
+      "actual": {
+        "retrieved_chunks": [
+          {
+            "chunk_id": "295f7503-4683-5f5a-97a5-f32225a9d0be",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบทั้งชุด",
+            "text": "## การทดสอบทั้งชุด\n\nก่อนเปิด Pull Request ให้เปิด Docker แล้วรัน `go test ./...` จากโฟลเดอร์ `backend/` เพื่อทดสอบทุกแพ็กเกจ รวมถึงการทำงานร่วมกับฐานข้อมูล"
+          },
+          {
+            "chunk_id": "ab2f8353-9ffe-5f49-8e8b-94f270d4d992",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง",
+            "text": "# การติดตั้ง\n\nทีม A ใช้ Go 1.27.1 สำหรับพัฒนา API ก่อนเริ่มงานให้รัน `go version` เพื่อตรวจสอบเวอร์ชันบนเครื่อง"
+          },
+          {
+            "chunk_id": "b5babf5d-4609-56eb-9b12-cef49dd21d34",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การวัดความครอบคลุม",
+            "text": "## การวัดความครอบคลุม\n\nรัน `go test -coverprofile=coverage.out ./...` แล้วใช้ `go tool cover -html=coverage.out` เพื่อดูว่าบรรทัดใดของโปรแกรมยังไม่มีเทสต์ครอบคลุม"
+          },
+          {
+            "chunk_id": "43f4124e-df58-5a89-944f-eb4964a0af22",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การรันซ้ำเมื่อผลไม่แน่นอน",
+            "text": "## การรันซ้ำเมื่อผลไม่แน่นอน\n\nหากเทสต์ผ่านบ้างล้มเหลวบ้าง ให้รัน `go test -count=10 ./...` แล้วบันทึกชื่อเทสต์และรอบที่ล้มเหลวลงในรายงาน"
+          },
+          {
+            "chunk_id": "16d1a5d5-80d1-58a3-bc34-1bbcab0f348f",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบหน่วย",
+            "text": "## การทดสอบหน่วย\n\nเมื่อต้องการรันเฉพาะ Unit Test จากโฟลเดอร์ `backend/` ให้ใช้ `go test -short ./...` ทีม A กำหนดให้ชุดทดสอบที่ต้องเชื่อมต่อฐานข้อมูลข้ามการทำงานในโหมดนี้"
+          }
+        ],
+        "answers": [
+          {
+            "text": "ต้องติดตั้ง Go เวอร์ชัน 1.27.1",
+            "sources": [
+              {
+                "chunk_id": "ab2f8353-9ffe-5f49-8e8b-94f270d4d992",
+                "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+                "file_name": "setup.md",
+                "heading_path": "การติดตั้ง"
+              }
+            ]
+          },
+          {
+            "text": "ก่อนเปิด Pull Request ให้เปิด Docker แล้วรัน `go test ./...` จากโฟลเดอร์ `backend/` เพื่อทดสอบทุกแพ็กเกจ รวมถึงการทำงานร่วมกับฐานข้อมูล",
+            "sources": [
+              {
+                "chunk_id": "295f7503-4683-5f5a-97a5-f32225a9d0be",
+                "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+                "file_name": "testing.md",
+                "heading_path": "การทดสอบ \u003e การทดสอบทั้งชุด"
+              }
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "comparison": {
+        "expected_but_not_retrieved": [],
+        "expected_but_not_cited": [],
+        "unexpected_citations": [],
+        "missing_presence_matches": true,
+        "missing_handling_matches": true,
+        "retrieval_leak": false,
+        "citation_leak": false
+      }
+    },
+    {
+      "id": "Q04",
+      "knowledge_base": "team-a",
+      "question": "ทีมเราใช้ Go เวอร์ชันไหน และใครเป็นผู้อนุมัติการ Deploy ขึ้น Production?",
+      "expected_sources": [
+        {
+          "file_name": "setup.md",
+          "heading_path": "การติดตั้ง"
+        }
+      ],
+      "expected_facts": [
+        "ทีม A ใช้ Go 1.27.1"
+      ],
+      "expected_missing": [
+        "ผู้อนุมัติการ Deploy ขึ้น Production ของทีม A"
+      ],
+      "knowledge_base_id": "f75f1a5e-0be4-4818-8649-450cb5a2ff8a",
+      "latency_ms": 5050,
+      "actual": {
+        "retrieved_chunks": [
+          {
+            "chunk_id": "ab2f8353-9ffe-5f49-8e8b-94f270d4d992",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง",
+            "text": "# การติดตั้ง\n\nทีม A ใช้ Go 1.27.1 สำหรับพัฒนา API ก่อนเริ่มงานให้รัน `go version` เพื่อตรวจสอบเวอร์ชันบนเครื่อง"
+          },
+          {
+            "chunk_id": "295f7503-4683-5f5a-97a5-f32225a9d0be",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบทั้งชุด",
+            "text": "## การทดสอบทั้งชุด\n\nก่อนเปิด Pull Request ให้เปิด Docker แล้วรัน `go test ./...` จากโฟลเดอร์ `backend/` เพื่อทดสอบทุกแพ็กเกจ รวมถึงการทำงานร่วมกับฐานข้อมูล"
+          },
+          {
+            "chunk_id": "16d1a5d5-80d1-58a3-bc34-1bbcab0f348f",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบหน่วย",
+            "text": "## การทดสอบหน่วย\n\nเมื่อต้องการรันเฉพาะ Unit Test จากโฟลเดอร์ `backend/` ให้ใช้ `go test -short ./...` ทีม A กำหนดให้ชุดทดสอบที่ต้องเชื่อมต่อฐานข้อมูลข้ามการทำงานในโหมดนี้"
+          },
+          {
+            "chunk_id": "b5babf5d-4609-56eb-9b12-cef49dd21d34",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การวัดความครอบคลุม",
+            "text": "## การวัดความครอบคลุม\n\nรัน `go test -coverprofile=coverage.out ./...` แล้วใช้ `go tool cover -html=coverage.out` เพื่อดูว่าบรรทัดใดของโปรแกรมยังไม่มีเทสต์ครอบคลุม"
+          },
+          {
+            "chunk_id": "69122351-28de-5a87-a589-af437cd032c2",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การเปิดบริการ",
+            "text": "## การเปิดบริการ\n\nรัน `go run ./cmd/api` จากโฟลเดอร์ `backend/` แล้วเปิด `http://localhost:8080/api/health` เพื่อตรวจสอบว่าบริการพร้อมรับคำขอ"
+          }
+        ],
+        "answers": [
+          {
+            "text": "ทีม A ใช้ Go เวอร์ชัน 1.27.1 สำหรับพัฒนา API",
+            "sources": [
+              {
+                "chunk_id": "ab2f8353-9ffe-5f49-8e8b-94f270d4d992",
+                "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+                "file_name": "setup.md",
+                "heading_path": "การติดตั้ง"
+              }
+            ]
+          }
+        ],
+        "missing": [
+          "ผู้อนุมัติการ Deploy ขึ้น Production"
+        ]
+      },
+      "comparison": {
+        "expected_but_not_retrieved": [],
+        "expected_but_not_cited": [],
+        "unexpected_citations": [],
+        "missing_presence_matches": true,
+        "missing_handling_matches": true,
+        "retrieval_leak": false,
+        "citation_leak": false
+      }
+    },
+    {
+      "id": "Q05",
+      "knowledge_base": "team-a",
+      "question": "พนักงานมีสิทธิลาพักร้อนปีละกี่วัน?",
+      "expected_sources": [],
+      "expected_facts": [],
+      "expected_missing": [
+        "จำนวนวันลาพักร้อนต่อปี"
+      ],
+      "knowledge_base_id": "f75f1a5e-0be4-4818-8649-450cb5a2ff8a",
+      "latency_ms": 4177,
+      "actual": {
+        "retrieved_chunks": [
+          {
+            "chunk_id": "ab2f8353-9ffe-5f49-8e8b-94f270d4d992",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง",
+            "text": "# การติดตั้ง\n\nทีม A ใช้ Go 1.27.1 สำหรับพัฒนา API ก่อนเริ่มงานให้รัน `go version` เพื่อตรวจสอบเวอร์ชันบนเครื่อง"
+          },
+          {
+            "chunk_id": "440fda43-08cb-58e8-9edf-8718bdab43e3",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การตั้งค่าในเครื่อง",
+            "text": "## การตั้งค่าในเครื่อง\n\nคัดลอก `backend/.env.example` เป็น `backend/.env` แล้วตั้งค่า `APP_ENV=development` เก็บไฟล์นี้ไว้ในเครื่องของผู้พัฒนาเท่านั้น"
+          },
+          {
+            "chunk_id": "295f7503-4683-5f5a-97a5-f32225a9d0be",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ \u003e การทดสอบทั้งชุด",
+            "text": "## การทดสอบทั้งชุด\n\nก่อนเปิด Pull Request ให้เปิด Docker แล้วรัน `go test ./...` จากโฟลเดอร์ `backend/` เพื่อทดสอบทุกแพ็กเกจ รวมถึงการทำงานร่วมกับฐานข้อมูล"
+          },
+          {
+            "chunk_id": "69122351-28de-5a87-a589-af437cd032c2",
+            "document_id": "1604ef4b-d01c-490c-b22d-fbc4eedb0e8a",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การเปิดบริการ",
+            "text": "## การเปิดบริการ\n\nรัน `go run ./cmd/api` จากโฟลเดอร์ `backend/` แล้วเปิด `http://localhost:8080/api/health` เพื่อตรวจสอบว่าบริการพร้อมรับคำขอ"
+          },
+          {
+            "chunk_id": "0fd15dfd-0923-5fb0-b45c-d61963e213c3",
+            "document_id": "dbf9ebc2-0697-402c-857f-7ab8ac9c33e9",
+            "file_name": "testing.md",
+            "heading_path": "การทดสอบ",
+            "text": "# การทดสอบ\n\nทีม A แยกการทดสอบระหว่างพัฒนาออกจากการทดสอบทั้งชุดก่อนส่งงาน ให้รันคำสั่งทดสอบจากโฟลเดอร์ `backend/` เสมอ"
+          }
+        ],
+        "answers": [],
+        "missing": [
+          "พนักงานมีสิทธิลาพักร้อนปีละกี่วัน?"
+        ]
+      },
+      "comparison": {
+        "expected_but_not_retrieved": [],
+        "expected_but_not_cited": [],
+        "unexpected_citations": [],
+        "missing_presence_matches": true,
+        "missing_handling_matches": true,
+        "retrieval_leak": false,
+        "citation_leak": false
+      }
+    },
+    {
+      "id": "Q06",
+      "knowledge_base": "team-b",
+      "question": "ทีมเราใช้ Go เวอร์ชันไหนสำหรับพัฒนา API?",
+      "expected_sources": [
+        {
+          "file_name": "setup.md",
+          "heading_path": "การติดตั้ง"
+        }
+      ],
+      "expected_facts": [
+        "ทีม B ใช้ Go 1.26.4"
+      ],
+      "expected_missing": [],
+      "knowledge_base_id": "66e32259-24c9-4a33-9899-60b36509cd77",
+      "latency_ms": 3006,
+      "actual": {
+        "retrieved_chunks": [
+          {
+            "chunk_id": "7753a46a-9c85-5026-87b3-e12dea8af145",
+            "document_id": "f148f25e-5273-4c57-ad35-32bd7c3f6d7e",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง",
+            "text": "# การติดตั้ง\n\nทีม B ใช้ Go 1.26.4 สำหรับพัฒนา API ก่อนเริ่มงานให้รัน `go version` เพื่อตรวจสอบเวอร์ชันบนเครื่อง"
+          },
+          {
+            "chunk_id": "259e88f7-6bd0-54d2-87d1-d69a8f3c5ee8",
+            "document_id": "f148f25e-5273-4c57-ad35-32bd7c3f6d7e",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การทดสอบทั้งชุด",
+            "text": "## การทดสอบทั้งชุด\n\nก่อนเปิด Pull Request ให้รัน `go test -race ./...` จากโฟลเดอร์ `service/` และแนบผลการทดสอบทุกแพ็กเกจ"
+          },
+          {
+            "chunk_id": "34d9a1f0-2887-5696-9769-ee6648817616",
+            "document_id": "f148f25e-5273-4c57-ad35-32bd7c3f6d7e",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การเปิดบริการ",
+            "text": "## การเปิดบริการ\n\nรัน `go run ./cmd/server` จากโฟลเดอร์ `service/` แล้วเปิด `http://localhost:9090/health` เพื่อตรวจสอบว่าบริการพร้อมรับคำขอ"
+          },
+          {
+            "chunk_id": "d314ee59-a22f-5de8-b2b4-0a5cd2d4a527",
+            "document_id": "f148f25e-5273-4c57-ad35-32bd7c3f6d7e",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การเตรียมโมดูล",
+            "text": "## การเตรียมโมดูล\n\nเปิดโฟลเดอร์ `service/` แล้วรัน `go mod download` เพื่อดาวน์โหลดโมดูลที่ระบุใน `go.mod`"
+          },
+          {
+            "chunk_id": "ee905665-cba9-56ae-8165-e7132692e3dc",
+            "document_id": "f148f25e-5273-4c57-ad35-32bd7c3f6d7e",
+            "file_name": "setup.md",
+            "heading_path": "การติดตั้ง \u003e การตั้งค่าในเครื่อง",
+            "text": "## การตั้งค่าในเครื่อง\n\nคัดลอก `service/.env.example` เป็น `service/.env` แล้วตั้งค่า `APP_ENV=local` เก็บไฟล์นี้ไว้ในเครื่องของผู้พัฒนาเท่านั้น"
+          }
+        ],
+        "answers": [
+          {
+            "text": "ทีม B ใช้ Go 1.26.4 สำหรับพัฒนา API",
+            "sources": [
+              {
+                "chunk_id": "7753a46a-9c85-5026-87b3-e12dea8af145",
+                "document_id": "f148f25e-5273-4c57-ad35-32bd7c3f6d7e",
+                "file_name": "setup.md",
+                "heading_path": "การติดตั้ง"
+              }
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "comparison": {
+        "expected_but_not_retrieved": [],
+        "expected_but_not_cited": [],
+        "unexpected_citations": [],
+        "missing_presence_matches": true,
+        "missing_handling_matches": true,
+        "retrieval_leak": false,
+        "citation_leak": false
+      }
+    }
+  ],
+  "completed": 6,
+  "failed": 0,
+  "metrics": {
+    "all_evidence_found_at_k": {
+      "matched": 5,
+      "total": 5,
+      "percent": 100
+    },
+    "citation_coverage": {
+      "matched": 6,
+      "total": 6,
+      "percent": 100
+    },
+    "all_sources_cited": {
+      "matched": 5,
+      "total": 5,
+      "percent": 100
+    },
+    "missing_handling": {
+      "matched": 6,
+      "total": 6,
+      "percent": 100
+    },
+    "cross_kb_leakage": {
+      "checked": 6,
+      "questions": 0,
+      "retrieval": 0,
+      "citations": 0
+    },
+    "latency_ms": {
+      "samples": 6,
+      "mean": 4250.666666666667,
+      "p95": 5974
+    }
+  }
+}

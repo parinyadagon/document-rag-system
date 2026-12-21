@@ -6,7 +6,7 @@
 
 Each answer includes citations to the source files and headings. When the retrieved evidence is insufficient, the system identifies which parts of the question remain unanswered.
 
-[Architecture](#architecture) · [Quick start](#quick-start) · [Demo](#demo) · [HTTP API](#http-api) · [Testing](#testing)
+[Architecture](#architecture) · [Quick start](#quick-start) · [Demo](#demo) · [HTTP API](#http-api) · [Testing](#testing) · [Evaluation](#rag-evaluation)
 
 ![The initial workspace with python 101 selected, python-guide.md ready to search, and an empty question box](docs/images/document-qa.png)
 
@@ -156,9 +156,43 @@ npm run lint
 npm run build
 ```
 
+## RAG evaluation
+
+**Gemini baseline · 20 December 2026.** All six [Thai questions](backend/eval/dataset.json) completed in a single run. The system retrieved every expected source for all five questions with supporting evidence. It found no cross-team results or citations. The [saved report](backend/eval/baseline.json) includes ranked passages, answers, citations, and timings.
+
+Team A had [setup.md](backend/eval/documents/team-a/setup.md) and [testing.md](backend/eval/documents/team-a/testing.md) (10 chunks). Team B had a different [setup.md](backend/eval/documents/team-b/setup.md) (7 chunks). The run used `gemini-embedding-2` (768 dimensions), Qdrant cosine search with `k=5`, and `gemini-3.6-flash` for answers. Each Markdown section was split at a maximum of 1,200 Unicode code points.
+
+| Metric | Baseline | What was measured |
+| --- | ---: | --- |
+| All evidence found @5 | 5/5 (100%) | Questions with every expected file and heading pair in the first five hits. Q05 has no expected source. |
+| Citation coverage | 6/6 (100%) | Expected file and heading pairs cited, counting each pair once per question. |
+| All sources cited | 5/5 (100%) | Questions that cited every expected source. Q03 required two files. |
+| Missing handling | 6/6 (100%) | Questions with the expected presence of nonblank answers and missing items. |
+| Cross-KB leakage | 0/6 | Questions with out-of-scope document IDs. Retrieval and citations each had zero violations. |
+| Ask latency | 4,250.7 ms mean | Nearest-rank p95 was 5,974 ms, the slowest of six completed requests. Timings exclude indexing. |
+
+**Answer review.** Q01 and Q06 asked the same question and correctly returned Go 1.27.1 for Team A and Go 1.26.4 for Team B. Q02 gave Team A’s unit test command. Q03 cited both the Go version and the full test procedure from the first two hits. Q04 flagged the missing deployment approver for Team A, even though Team B names one.
+
+**Limit of this run.** Q05 retrieved five unrelated passages for a question about annual leave. Gemini returned no answer and put the question in `missing`, as expected. The retrieval score excludes Q05. This small sample leaves open how well the system rejects irrelevant evidence in a larger collection.
+
+### Run the evaluation
+
+From `backend/`, the first command checks the [questions](backend/eval/dataset.json) against headings in the [sample documents](backend/eval/documents/) without Docker or an API key.
+
+```bash
+go run ./cmd/eval -check
+go run ./cmd/eval
+```
+
+The second command requires Docker and `GEMINI_API_KEY` and `GEMINI_MODEL` in `backend/.env`. Each run starts disposable PostgreSQL and Qdrant containers, reindexes the sample documents, and asks each question in order. Gemini receives the document text and questions. API charges may apply. The web app, Go API, and Compose services can stay offline.
+
+Read the summary in the terminal or inspect `metrics` and per-question `results` in `backend/eval/results.json`. Use `-out` to change the report path or `-dataset` to load another question file with sibling `documents/<knowledge_base>/` directories.
+
+Failed attempts stay in the quality score denominators. Successful retrieval still earns credit if generation fails. Leakage counts each affected question once, including blocked searches, and excludes cases where scope could not be checked. The CLI saves available results and exits with a nonzero status on leakage or request failure. `N/A` indicates no eligible samples. Review the meaning of answers and supporting evidence against `expected_facts` and `expected_missing` manually.
+
 ## Roadmap
 
-- [ ] Evaluate retrieval and citation accuracy (RAG evaluation).
+- [x] Run the evaluation with Gemini and publish baseline results.
 - [ ] Index documents in a background worker.
 - [ ] Support PDFs with selectable text.
 - [ ] Add a CLI for uploading documents and asking questions.

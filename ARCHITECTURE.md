@@ -18,7 +18,7 @@ flowchart LR
 
 หน้าเว็บใช้ TypeScript, shadcn/ui และ assistant-ui โดย [Next.js ส่งต่อคำขอ `/api/*`](frontend/next.config.ts) ไปยัง Go ที่ `127.0.0.1:8080` ส่วน Echo และตรรกะ RAG ทำงานใน [Go process เดียวกัน](backend/cmd/api/main.go) บนเครื่องผู้ใช้ [Docker Compose](compose.yml) รัน PostgreSQL และ Qdrant
 
-เส้นประแสดง **Go Eval** ที่อยู่ในแผนพัฒนา โดยจะใช้โค้ดค้นหาและสร้างคำตอบชุดเดียวกับเว็บ
+เส้นประแสดง [Go Eval](backend/cmd/eval/main.go) ที่เรียก `rag.Service.Ask` ตัวเดียวกับเว็บ โดยใช้ PostgreSQL และ Qdrant ชั่วคราวแยกจากฐานข้อมูลของแอป
 
 ## ข้อมูลและเจ้าของข้อมูล
 
@@ -47,10 +47,12 @@ PostgreSQL เป็นตัวตัดสินว่าเอกสารเ
 ## ถามจากฐานความรู้ที่เลือก
 
 1. ผู้ใช้เลือกฐานความรู้ในหน้าเว็บ [useQuestions](frontend/hooks/use-questions.ts) เก็บข้อความแยกตามรหัสฐานความรู้ในหน่วยความจำ และส่งเฉพาะคำถามปัจจุบันไปยัง Go
-2. Go ใช้ `knowledge_base_id` หาเอกสารสถานะ `ready` ทั้งหมดใน PostgreSQL ถ้าฐานความรู้ยังไม่มีเอกสารพร้อมค้น ระบบจะตอบ `knowledge_base_has_no_ready_documents` ก่อนสร้าง embedding [question.go](backend/internal/httpapi/question.go)
+2. [HTTP handler](backend/internal/httpapi/question.go) ส่งรหัสฐานความรู้และคำถามให้ [rag.Service.Ask](backend/internal/rag/ask.go) ซึ่งอ่านเฉพาะเอกสารสถานะ `ready` ในฐานนั้นจาก [PostgreSQL](backend/internal/postgres/documents.go) ถ้ายังไม่มีเอกสารพร้อมค้น API จะตอบ `knowledge_base_has_no_ready_documents` ก่อนสร้าง embedding
 3. Go สร้าง embedding ของคำถาม แล้วให้ Qdrant กรองตาม `document_id` ของเอกสารที่ได้จาก PostgreSQL ก่อนจัดอันดับด้วย cosine similarity และส่งกลับสูงสุด 5 ส่วน [index.go](backend/internal/qdrant/index.go) · [Qdrant filtering](https://qdrant.tech/documentation/search/filtering/#match-any)
 4. เมื่อพบข้อความ Go ส่งคำถามและข้อความเหล่านั้นให้ Gemini ผ่าน ADK Go โดยขอให้แยกคำตอบเป็นรายประเด็นพร้อม `chunk_ids` ที่ใช้อ้างอิง และระบุส่วนที่มีหลักฐานไม่เพียงพอใน `missing` [adk_runner.go](backend/internal/ai/adk_runner.go)
-5. Go เก็บเฉพาะคำตอบที่มีแหล่งอ้างอิงและตรวจพบทุก ID ในผลค้นครั้งนี้ แล้วเติมชื่อไฟล์และลำดับหัวข้อใน `sources` ของแต่ละคำตอบ หากไม่มีคำตอบที่ผ่านการตรวจ API จะส่ง `answers` เป็นรายการว่างพร้อมคำอธิบายใน `missing`
+5. `Ask` เก็บเฉพาะคำตอบที่มีแหล่งอ้างอิงและตรวจพบทุก ID ในผลค้นครั้งนี้ แล้วเติมชื่อไฟล์และลำดับหัวข้อใน `sources` ของแต่ละคำตอบ หากไม่มีคำตอบที่ผ่านการตรวจ API จะส่ง `answers` เป็นรายการว่างพร้อมคำอธิบายใน `missing`
+
+`AskResult.RetrievedChunks` เก็บผลค้นตามลำดับจาก Qdrant รวมถึงส่วนที่โมเดลไม่ได้อ้างถึง เพื่อให้ Eval ตรวจการค้นแยกจากคำตอบได้ HTTP handler ส่งกลับเฉพาะ `knowledge_base_id`, `answers` และ `missing`
 
 การตรวจ ID ยืนยันว่าแหล่งอ้างอิงอยู่ในผลค้นของคำถามนั้น ส่วนการตรวจว่าเนื้อหาของแหล่งอ้างอิงรองรับคำตอบจริงหรือไม่ต้องประเมินแยกต่างหาก
 
@@ -175,7 +177,7 @@ document-rag-system-web/
 ```go
 func (s *Service) UploadMarkdown(ctx context.Context, knowledgeBaseID, name string, file io.Reader) (Document, error)
 func (s *Service) indexDocument(ctx context.Context, doc Document) error
-func (s *Service) Ask(ctx context.Context, knowledgeBaseID, question string) (AskResult, error)
+func (s *Service) Ask(ctx context.Context, knowledgeBaseID uuid.UUID, question string) (AskResult, error)
 ```
 
 `UploadMarkdown` รับผิดชอบบันทึกต้นฉบับและเรียก `indexDocument` ในคำขอเดียว `indexDocument` อ่านต้นฉบับและทำดัชนีจากข้อมูลเอกสารที่บันทึกแล้ว ส่วน `AskResult` มีผลค้นสำหรับ Eval และคำตอบสำหรับ HTTP handler
