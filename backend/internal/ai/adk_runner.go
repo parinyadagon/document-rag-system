@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/parinyadagon/document-rag-system/backend/internal/rag"
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
 	"google.golang.org/adk/v2/model/gemini"
@@ -14,36 +15,6 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 )
-
-type ChunkSource struct {
-	ChunkID     string `json:"chunk_id"`
-	DocumentID  string `json:"document_id"`
-	FileName    string `json:"file_name"`
-	HeadingPath string `json:"heading_path"`
-}
-
-type EvidenceChunk struct {
-	ChunkSource
-	Text string `json:"text"`
-}
-
-type AnswerPart struct {
-	Text    string        `json:"text"`
-	Sources []ChunkSource `json:"sources"`
-}
-
-type AnswerResponse struct {
-	Answers []AnswerPart `json:"answers"`
-	Missing []string     `json:"missing"`
-}
-
-type answerDraft struct {
-	Answers []struct {
-		Text     string   `json:"text"`
-		ChunkIDs []string `json:"chunk_ids"`
-	} `json:"answers"`
-	Missing []string `json:"missing"`
-}
 
 type ADKAnswerer struct {
 	root agent.Agent
@@ -101,23 +72,17 @@ When no part is supported, return an empty answers array and explain what is mis
 	return &ADKAnswerer{root: root}, nil
 }
 
-func (a *ADKAnswerer) Answer(
+func (a *ADKAnswerer) GenerateAnswer(
 	ctx context.Context,
 	question string,
-	chunks []EvidenceChunk,
-) (AnswerResponse, error) {
-	result := AnswerResponse{Answers: []AnswerPart{}, Missing: []string{}}
-	if len(chunks) == 0 {
-		result.Missing = append(result.Missing, "No evidence was found for this question in the selected knowledge base.")
-		return result, nil
-	}
-
+	chunks []rag.EvidenceChunk,
+) (rag.AnswerDraft, error) {
 	input, err := json.Marshal(struct {
-		Question string          `json:"question"`
-		Chunks   []EvidenceChunk `json:"chunks"`
+		Question string              `json:"question"`
+		Chunks   []rag.EvidenceChunk `json:"chunks"`
 	}{Question: question, Chunks: chunks})
 	if err != nil {
-		return AnswerResponse{}, fmt.Errorf("encode evidence: %w", err)
+		return rag.AnswerDraft{}, fmt.Errorf("encode evidence: %w", err)
 	}
 
 	r, err := runner.New(runner.Config{
@@ -127,7 +92,7 @@ func (a *ADKAnswerer) Answer(
 		AutoCreateSession: true,
 	})
 	if err != nil {
-		return AnswerResponse{}, fmt.Errorf("create ADK runner: %w", err)
+		return rag.AnswerDraft{}, fmt.Errorf("create ADK runner: %w", err)
 	}
 
 	message := genai.NewContentFromText(string(input), genai.RoleUser)
@@ -135,10 +100,10 @@ func (a *ADKAnswerer) Answer(
 
 	for event, err := range r.Run(ctx, "local", "", message, agent.RunConfig{}) {
 		if err != nil {
-			return AnswerResponse{}, fmt.Errorf("run ADK answerer: %w", err)
+			return rag.AnswerDraft{}, fmt.Errorf("run ADK answerer: %w", err)
 		}
 		if event.ErrorCode != "" {
-			return AnswerResponse{}, fmt.Errorf("Gemini answer error: %s", event.ErrorCode)
+			return rag.AnswerDraft{}, fmt.Errorf("Gemini answer error: %s", event.ErrorCode)
 		}
 		if event.IsFinalResponse() && event.Content != nil {
 			for _, part := range event.Content.Parts {
@@ -149,41 +114,9 @@ func (a *ADKAnswerer) Answer(
 		}
 	}
 
-	var draft answerDraft
+	var draft rag.AnswerDraft
 	if err := json.Unmarshal([]byte(output.String()), &draft); err != nil {
-		return AnswerResponse{}, fmt.Errorf("decode answer: %w", err)
+		return rag.AnswerDraft{}, fmt.Errorf("decode answer: %w", err)
 	}
-	result.Missing = append(result.Missing, draft.Missing...)
-
-	byID := make(map[string]ChunkSource, len(chunks))
-	for _, chunk := range chunks {
-		byID[chunk.ChunkID] = chunk.ChunkSource
-	}
-
-	invalidCitation := false
-	for _, item := range draft.Answers {
-		sources := make([]ChunkSource, 0, len(item.ChunkIDs))
-		for _, id := range item.ChunkIDs {
-			source, ok := byID[id]
-			if !ok {
-				break
-			}
-			sources = append(sources, source)
-		}
-
-		if len(sources) == 0 || len(sources) != len(item.ChunkIDs) {
-			invalidCitation = true
-			continue
-		}
-		result.Answers = append(result.Answers, AnswerPart{
-			Text:    item.Text,
-			Sources: sources,
-		})
-	}
-
-	if invalidCitation || (len(result.Answers) == 0 && len(result.Missing) == 0) {
-		result.Missing = append(result.Missing, "There isn't enough verifiable evidence to answer every part of this question.")
-	}
-
-	return result, nil
+	return draft, nil
 }

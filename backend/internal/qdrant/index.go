@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
+	"github.com/parinyadagon/document-rag-system/backend/internal/rag"
 	qd "github.com/qdrant/go-client/qdrant"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -17,6 +18,7 @@ import (
 const (
 	collectionName = "document_chunks"
 	vectorSize     = 768
+	TopK           = 5
 )
 
 type Index struct {
@@ -119,7 +121,7 @@ func (i *Index) SearchChunks(
 	ctx context.Context,
 	vector []float32,
 	documentIDs []string,
-) ([]*qd.ScoredPoint, error) {
+) ([]rag.EvidenceChunk, error) {
 	if len(documentIDs) == 0 {
 		return nil, errors.New("no ready documents ot search")
 	}
@@ -130,7 +132,7 @@ func (i *Index) SearchChunks(
 		)
 	}
 
-	limit := uint64(5)
+	limit := uint64(TopK)
 	points, err := i.client.Query(ctx, &qd.QueryPoints{
 		CollectionName: collectionName,
 		Query:          qd.NewQuery(vector...),
@@ -146,5 +148,17 @@ func (i *Index) SearchChunks(
 		return nil, fmt.Errorf("search Qdrant chunks: %w", err)
 	}
 
-	return points, nil
+	chunks := make([]rag.EvidenceChunk, 0, len(points))
+	for _, point := range points {
+		payload := point.GetPayload()
+		chunks = append(chunks, rag.EvidenceChunk{
+			ChunkSource: rag.ChunkSource{
+				ChunkID:     point.GetId().GetUuid(),
+				DocumentID:  payload["document_id"].GetStringValue(),
+				HeadingPath: payload["heading_path"].GetStringValue(),
+			},
+			Text: payload["text"].GetStringValue(),
+		})
+	}
+	return chunks, nil
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/parinyadagon/document-rag-system/backend/internal/httpapi"
 	"github.com/parinyadagon/document-rag-system/backend/internal/postgres"
 	"github.com/parinyadagon/document-rag-system/backend/internal/qdrant"
+	"github.com/parinyadagon/document-rag-system/backend/internal/rag"
 	"github.com/parinyadagon/document-rag-system/backend/migrations"
 )
 
@@ -73,7 +74,12 @@ func run() error {
 		return err
 	}
 
-	httpapi.RegisterQuestionRoutes(app, db, embedder.EmbedQuestion, vectorIndex.SearchChunks, answerer.Answer)
+	httpapi.RegisterQuestionRoutes(app, &rag.Service{
+		ListReadyDocuments: postgres.DocumentStore{DB: db}.ListReadyDocuments,
+		EmbedQuestion:      embedder.EmbedQuestion,
+		SearchChunks:       vectorIndex.SearchChunks,
+		GenerateAnswer:     answerer.GenerateAnswer,
+	})
 
 	log.Fatal(app.Start("127.0.0.1:8080"))
 

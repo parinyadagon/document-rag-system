@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/labstack/echo/v5"
-	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
+	"github.com/parinyadagon/document-rag-system/backend/internal/postgres"
+	"github.com/parinyadagon/document-rag-system/backend/internal/rag"
 	"github.com/parinyadagon/document-rag-system/backend/migrations"
-	qd "github.com/qdrant/go-client/qdrant"
 )
 
 func TestKnowledgeBaseSchema(t *testing.T) {
@@ -65,29 +65,28 @@ func TestKnowledgeBaseRoutes(t *testing.T) {
 	RegisterKnowledgeBaseRoutes(app, db)
 	RegisterDocumentRoutes(app, db, nil, nil)
 	resultID := ready
-	RegisterQuestionRoutes(app, db,
-		func(context.Context, string) ([]float32, error) { return []float32{1}, nil },
-		func(_ context.Context, _ []float32, ids []string) ([]*qd.ScoredPoint, error) {
+	chunkID := uuid.NewString()
+	RegisterQuestionRoutes(app, &rag.Service{
+		ListReadyDocuments: postgres.DocumentStore{DB: db}.ListReadyDocuments,
+		EmbedQuestion:      func(context.Context, string) ([]float32, error) { return []float32{1}, nil },
+		SearchChunks: func(_ context.Context, _ []float32, ids []string) ([]rag.EvidenceChunk, error) {
 			if len(ids) != 1 || ids[0] != ready {
 				t.Fatalf("wrong search scope: %v", ids)
 			}
-			return []*qd.ScoredPoint{{
-				Id:      qd.NewIDUUID(uuid.NewString()),
-				Payload: qd.NewValueMap(map[string]any{"document_id": resultID, "text": "Example"}),
+			return []rag.EvidenceChunk{{
+				ChunkSource: rag.ChunkSource{ChunkID: chunkID, DocumentID: resultID, HeadingPath: "Setup"},
+				Text:        "Private retrieved text",
 			}}, nil
 		},
-		func(_ context.Context, _ string, chunks []ai.EvidenceChunk) (ai.AnswerResponse, error) {
+		GenerateAnswer: func(_ context.Context, _ string, chunks []rag.EvidenceChunk) (rag.AnswerDraft, error) {
 			if len(chunks) != 1 || chunks[0].DocumentID != ready || chunks[0].FileName != "setup.md" {
 				t.Fatalf("unexpected evidence: %+v", chunks)
 			}
-			return ai.AnswerResponse{
-				Answers: []ai.AnswerPart{{
-					Text:    chunks[0].Text,
-					Sources: []ai.ChunkSource{chunks[0].ChunkSource},
-				}},
-				Missing: []string{},
+			return rag.AnswerDraft{
+				Answers: []rag.DraftPart{{Text: "Example", ChunkIDs: []string{chunkID}}},
 			}, nil
-		})
+		},
+	})
 
 	request := func(method, path string, status int) string {
 		t.Helper()
@@ -119,16 +118,20 @@ func TestKnowledgeBaseRoutes(t *testing.T) {
 	path := root + a + "/questions"
 	body := request("POST", path, 200)
 	var reply struct {
-		ID string `json:"knowledge_base_id"`
-		ai.AnswerResponse
+		ID      string           `json:"knowledge_base_id"`
+		Answers []rag.AnswerPart `json:"answers"`
+		Missing []string         `json:"missing"`
 	}
-	if err := json.Unmarshal([]byte(body), &reply); err != nil {
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&reply); err != nil {
 		t.Fatal(err)
 	}
-	if reply.ID != a || strings.Contains(body, "topic_id") || len(reply.Answers) != 1 {
+	if reply.ID != a || len(reply.Answers) != 1 || reply.Answers[0].Text != "Example" || reply.Missing == nil || len(reply.Missing) != 0 {
 		t.Fatalf("unexpected reply: %s", body)
 	}
-	if sources := reply.Answers[0].Sources; len(sources) != 1 || sources[0].DocumentID != ready {
+	want := rag.ChunkSource{ChunkID: chunkID, DocumentID: ready, FileName: "setup.md", HeadingPath: "Setup"}
+	if sources := reply.Answers[0].Sources; len(sources) != 1 || sources[0] != want {
 		t.Fatalf("unexpected sources: %+v", sources)
 	}
 	resultID = other
