@@ -40,7 +40,7 @@ flowchart LR
 3. Go ใช้ Goldmark อ่านลำดับหัวข้อ Markdown แล้วแบ่งเนื้อหาแต่ละหัวข้อเป็นส่วนย่อย (chunk) ขนาดไม่เกิน 1,200 runes โดยพยายามตัดตรงรอยต่อระหว่างย่อหน้า แต่ละ chunk เก็บลำดับหัวข้อไว้ใน `heading_path` สำหรับอ้างอิง [chunk.go](backend/internal/markdown/chunk.go)
 4. Go สร้าง embedding ของแต่ละ chunk แล้วบันทึกลง Qdrant ด้วย `wait=true` โดยคำนวณ point ID จาก `document_id` และลำดับของ chunk การเขียนซ้ำที่ตำแหน่งเดิมในเอกสารเดิมจึงอัปเดตจุดเดิม [index.go](backend/internal/qdrant/index.go) · [Qdrant upsert points](https://api.qdrant.tech/api-reference/points/upsert-points)
 5. เมื่อ Qdrant ยืนยันว่าบันทึกสำเร็จ Go จึงเปลี่ยนสถานะเอกสารใน PostgreSQL จาก `processing` เป็น `ready` แล้วตอบ `200 OK` [knowledge_bases.go](backend/internal/httpapi/knowledge_bases.go)
-6. หากสร้าง embedding หรือบันทึกลง Qdrant ไม่สำเร็จ Go จะพยายามเปลี่ยนสถานะเอกสารเป็น `failed` แล้วส่งข้อผิดพลาดกลับไปยังหน้าเว็บ ส่วนการเปลี่ยนเอกสารที่ค้างอยู่ใน `processing` เป็น `failed` เมื่อเริ่มระบบใหม่ยังอยู่ในแผนพัฒนา
+6. หากบันทึกไฟล์ต้นฉบับไม่ได้ สร้าง embedding ล้มเหลว ได้เวกเตอร์ไม่ครบทุก chunk หรือเขียนลง Qdrant ไม่สำเร็จ Go จะพยายามเปลี่ยนสถานะเอกสารเป็น `failed` แล้วส่งข้อผิดพลาดกลับไปยังหน้าเว็บ ส่วนการกู้เอกสารที่ค้างอยู่ใน `processing` เมื่อเริ่มระบบใหม่ยังอยู่ในแผนพัฒนา
 
 PostgreSQL เป็นตัวตัดสินว่าเอกสารเปิดให้ค้นได้เมื่อไร แต่ละคำสั่งบันทึกสถานะจบก่อนเรียก AI API หรือ Qdrant หาก Qdrant เขียนได้เพียงบางส่วน ผลค้นจะยังใช้ chunk เหล่านั้นไม่ได้ เพราะเอกสารยังไม่มีสถานะ `ready`
 
