@@ -9,6 +9,11 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
+const (
+	MaxChunkRunes    = 1200
+	MaxDocumentBytes = 1 << 20
+)
+
 type Chunk struct {
 	Text        string `json:"text"`
 	HeadingPath string `json:"heading_path"`

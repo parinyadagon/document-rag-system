@@ -105,12 +105,11 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 		}
 		defer src.Close()
 
-		const maxMarkdownBytes = 1 << 20
-		content, err := io.ReadAll(io.LimitReader(src, maxMarkdownBytes+1))
+		content, err := io.ReadAll(io.LimitReader(src, markdown.MaxDocumentBytes+1))
 		if err != nil {
 			return fmt.Errorf("read uploaded file: %w", err)
 		}
-		if len(content) > maxMarkdownBytes {
+		if len(content) > markdown.MaxDocumentBytes {
 			return echo.NewHTTPError(http.StatusRequestEntityTooLarge, "file exceeds 1 MiB")
 		}
 		if !utf8.Valid(content) || strings.TrimSpace(string(content)) == "" {
@@ -144,7 +143,7 @@ func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbe
 			return errors.Join(fmt.Errorf("save markdown: %w", err), err)
 		}
 
-		chunks := markdown.ChunkMarkdown(content, 1200)
+		chunks := markdown.ChunkMarkdown(content, markdown.MaxChunkRunes)
 		embedded, err := embedder.EmbedChunk(ctx, chunks)
 		if err != nil {
 			return failDocument(err)
