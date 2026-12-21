@@ -18,7 +18,6 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/parinyadagon/document-rag-system/backend/internal/ai"
 	"github.com/parinyadagon/document-rag-system/backend/internal/markdown"
-	"github.com/parinyadagon/document-rag-system/backend/internal/qdrant"
 )
 
 type KnowledgeBase struct {
@@ -70,7 +69,15 @@ func RegisterKnowledgeBaseRoutes(app *echo.Echo, db *sqlx.DB) {
 
 }
 
-func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder *ai.GeminiEmbedder, vectorIndex *qdrant.Index) {
+type chunkEmbedder interface {
+	EmbedChunk(context.Context, []markdown.Chunk) ([]ai.EmbeddedChunk, error)
+}
+
+type chunkWriter interface {
+	UpsertChunks(context.Context, string, []ai.EmbeddedChunk) error
+}
+
+func RegisterDocumentRoutes(app *echo.Echo, db *sqlx.DB, embedder chunkEmbedder, vectorIndex chunkWriter) {
 	app.POST("/api/knowledge-bases/:knowledge_base_id/documents", func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		id, err := uuid.Parse(c.Param("knowledge_base_id"))
